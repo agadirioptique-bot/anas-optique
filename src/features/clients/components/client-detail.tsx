@@ -21,41 +21,22 @@ import { formatDiopter } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { useFormat } from "@/lib/use-format";
 import { whatsappLink } from "@/lib/whatsapp";
+import { prescriptionLine } from "@/features/orders/lib/prescription";
 import { clearClientDiscount, setClientDiscount } from "../actions";
 import type { ClientFile } from "../queries";
+import { rxPoints, type RxPoint } from "../rx-points";
 import { ClientFormDialog } from "./client-form-dialog";
 
 type OrderRow = ClientFile["orders"][number];
 
-interface RxPoint {
-  at: string;
-  label: string;
-  sphOd: number | null;
-  sphOg: number | null;
-  cylOd: number | null;
-  cylOg: number | null;
-  addOd: number | null;
-}
-
 function RxChart({ orders }: { orders: OrderRow[] }) {
   const t = useTranslations("clients");
+  const tRx = useTranslations("rx");
+  const tOrders = useTranslations("orders");
   const f = useFormat();
-  const points = useMemo<RxPoint[]>(
-    () =>
-      orders
-        .filter((o) => o.status !== "cancelled" && (o.re_sph !== null || o.le_sph !== null || o.re_cyl || o.le_cyl))
-        .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))
-        .map((o) => ({
-          at: o.created_at!,
-          label: f.date(o.created_at!),
-          sphOd: o.re_sph,
-          sphOg: o.le_sph,
-          cylOd: o.re_cyl || null,
-          cylOg: o.le_cyl || null,
-          addOd: o.re_add,
-        })),
-    [orders, f],
-  );
+  // One X value per order (its id): two orders of the same day must stay two separate points.
+  const points = useMemo<RxPoint[]>(() => rxPoints(orders), [orders]);
+  const byKey = useMemo(() => new Map(points.map((p) => [p.key, p])), [points]);
   const series = [
     { key: "sphOd", label: t("rxSeries.sphOd"), color: SERIES[0], dashed: false },
     { key: "sphOg", label: t("rxSeries.sphOg"), color: SERIES[1], dashed: false },
@@ -90,30 +71,43 @@ function RxChart({ orders }: { orders: OrderRow[] }) {
       insight={insight ?? t("rxHint")}
       legend={present.map((s) => ({ label: s.label, color: s.color, kind: s.dashed ? "dashed" : "line" }))}
       table={{
-        columns: [t("rxDate"), ...present.map((s) => s.label), "ADD"],
-        rows: points.map((p) => [f.date(p.at), ...present.map((s) => formatDiopter(p[s.key])), formatDiopter(p.addOd)]),
+        columns: [tOrders("number"), t("rxDate"), ...present.map((s) => s.label), "ADD"],
+        rows: points.map((p) => [p.number, f.date(p.at), ...present.map((s) => formatDiopter(p[s.key])), formatDiopter(p.addOd)]),
       }}
     >
       <div className="h-60">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" minTickGap={16} />
+            <XAxis
+              dataKey="key"
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={{ stroke: GRID }}
+              interval="preserveStartEnd"
+              minTickGap={16}
+              tickFormatter={(key: string) => {
+                const p = byKey.get(key);
+                return p ? f.date(p.at) : "";
+              }}
+            />
             <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => formatDiopter(v)} domain={["auto", "auto"]} />
             <ReferenceLine y={0} stroke="var(--border)" />
             <Tooltip
               cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
-              content={({ active, payload, label }) =>
-                active && payload?.length ? (
+              content={({ active, payload }) => {
+                // The hovered order itself (found by its key), with the full prescription of each eye.
+                const point = active ? ((payload as readonly TipPayload[] | undefined)?.[0]?.payload as RxPoint | undefined) : undefined;
+                return point ? (
                   <TooltipCard
-                    title={label}
-                    rows={(payload as readonly TipPayload[]).map((p) => {
-                      const s = series.find((x) => x.key === p.dataKey)!;
-                      return { name: s.label, value: formatDiopter(Number(p.value)), color: s.color, dashed: s.dashed };
-                    })}
+                    title={`${point.number} · ${f.dateTime(point.at)}`}
+                    rows={[
+                      { name: tRx("od"), value: prescriptionLine(point.od), color: SERIES[0] },
+                      { name: tRx("og"), value: prescriptionLine(point.og), color: SERIES[1] },
+                    ]}
                   />
-                ) : null
-              }
+                ) : null;
+              }}
             />
             {present.map((s) => (
               <Line
