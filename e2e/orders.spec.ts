@@ -4,7 +4,8 @@ import { expect as baseExpect, test, type Page } from "@playwright/test";
 
 /**
  * Main flow against the DEV project (SPEC §8): a secretary creates an order, moves it through the
- * workshop to the store, collects the balance and delivers it; a super admin cancels another order.
+ * workshop to the store, collects the balance and delivers it; a super admin gives a discount and
+ * cancels another order (History shows both), then cancels the delivered one (« rendu ? » question).
  * Accounts come from `npm run e2e:accounts` (e2e/.auth/accounts.json, git-ignored).
  * Screenshots go to test-results/screens/ for the visual review.
  */
@@ -61,6 +62,11 @@ async function createOrder(page: Page, opts: { ownFrame: boolean; screenshots?: 
   // Step 3 — products & payment
   if (opts.ownFrame) await page.locator("#own-frame").click();
   else await page.getByTestId(`frame-${accounts!.frameName}`).click();
+  if (opts.screenshots) {
+    // Glasses without a lens type are refused (QA 2026-12-01).
+    await page.getByTestId("wizard-next").click();
+    await expect(page.getByText("Choisissez le type de verres (obligatoire avec une monture).")).toBeVisible();
+  }
   await page.getByRole("radiogroup", { name: "Type de verres" }).getByRole("radio").first().click();
   await page.locator("#order-total").fill("1500");
   await page.getByRole("button", { name: "30 %" }).click();
@@ -81,6 +87,8 @@ async function openOrder(page: Page, number: string) {
   await page.getByRole("link", { name: number }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(number);
 }
+
+let deliveredNumber: string | null = null;
 
 test("secretary: create → workshop → prepared → in store → collect → delivered", async ({ page }) => {
   await signIn(page, "secretary");
@@ -113,6 +121,7 @@ test("secretary: create → workshop → prepared → in store → collect → d
   await expect(page.getByTestId("order-status")).toContainText("Livrée");
   await expect(page.getByTestId("detail-balance")).toContainText("0");
   await shot(page, "detail-delivered");
+  deliveredNumber = number;
 
   await page.goto("/fr/clients");
   await shot(page, "clients");
@@ -125,11 +134,39 @@ test("super admin cancels an order with a refund", async ({ page }) => {
 
   await signIn(page, "admin");
   await openOrder(page, number);
+  // A free discount shows in the History with who gave it (QA 2026-12-01).
+  await page.getByTestId("order-menu").click();
+  await page.getByRole("menuitem", { name: "Remise libre" }).click();
+  await page.locator("#free-discount").fill("50");
+  await page.getByRole("dialog").getByRole("button", { name: "Accorder la remise" }).click();
+  await expect(page.getByText(/^Remise de 50\sDH$/)).toBeVisible();
+
   await page.getByTestId("order-menu").click();
   await page.getByRole("menuitem", { name: "Annuler la commande" }).click();
+  // Not delivered yet: no question, the products simply go back to stock.
+  await expect(page.getByRole("dialog").getByText("Le client a-t-il rendu les lunettes au magasin ?")).toBeHidden();
   await page.getByRole("dialog").getByRole("button", { name: "Annuler la commande" }).click();
   await expect(page.getByTestId("order-status")).toContainText("Annulée");
+  // The refund reads without a minus sign in the History.
+  await expect(page.getByText(/^Remboursement de 450\sDH \(/)).toBeVisible();
   await shot(page, "detail-cancelled");
+});
+
+test("super admin cancels a delivered order: asks whether the glasses came back", async ({ page }) => {
+  test.skip(!deliveredNumber, "needs the delivered order of the first test");
+  await signIn(page, "admin");
+  await openOrder(page, deliveredNumber!);
+  await page.getByTestId("order-menu").click();
+  await page.getByRole("menuitem", { name: "Annuler la commande" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Le client a-t-il rendu les lunettes au magasin ?")).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: "Annuler la commande" });
+  await expect(confirm).toBeDisabled(); // an answer is required
+  await shot(page, "cancel-delivered-question");
+  await dialog.getByRole("radio", { name: "Non, il les garde" }).click();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.getByTestId("order-status")).toContainText("Annulée");
 });
 
 test.describe("phone width", () => {

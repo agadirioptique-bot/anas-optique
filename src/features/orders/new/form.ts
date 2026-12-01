@@ -41,7 +41,7 @@ export const STEPS = ["client", "measures", "products"] as const;
 export const STEP_FIELDS = [
   ["storeId", "slipNumber", "booklet", "clientId", "newClient.fullName", "newClient.phone"],
   ["od", "og", "fieldValues"],
-  ["frameCategoryId", "items", "total", "deposit", "paymentMethodId"],
+  ["frameCategoryId", "items", "lensTypeId", "total", "deposit", "paymentMethodId"],
 ] as const;
 
 const RX_PATHS = (["od", "og"] as const).flatMap((eye) => RX_FIELDS.map((f) => `${eye}.${f}`));
@@ -149,6 +149,8 @@ export function buildOrderSchema(t: Translate, ctx: { data: NewOrderData }) {
       // Step 3 — products & payment
       const hasItems = Object.values(v.items).some((q) => q > 0);
       if (!v.ownFrame && !v.frameCategoryId && !hasItems) issue(["frameCategoryId"], t("wizard.frameRequired"));
+      // Glasses (shop frame or the client's own) need a lens type for the workshop (create_order checks it too).
+      if ((v.ownFrame || !!v.frameCategoryId) && !v.lensTypeId) issue(["lensTypeId"], t("wizard.lensTypeRequired"));
       const minimum = itemsPrice(v, ctx.data);
       if (v.total === undefined) issue(["total"], t("wizard.totalRequired"));
       else if (v.total < minimum) issue(["total"], t("wizard.totalBelowItems", { amount: minimum }));

@@ -194,7 +194,7 @@
     "confirmed": "Hello {admin}, new order {numero} confirmed at {magasin}: {client}, total {total}, deposit {avance}.",
     "in_store": "Hello {admin}, order {numero} ({client}) has arrived at {magasin}. Balance due: {reste}.",
     "delivered": "Hello {admin}, order {numero} ({client}) was delivered at {magasin}. Order total: {total} · Deposit: {avance} · Paid today: {paye_aujourdhui}.",
-    "client_ready": "Bonjour {prenom}, vos lunettes (commande {numero}) sont prêtes à la {magasin}. Reste à payer : {reste}. À bientôt !"
+    "client_ready": "Bonjour {prenom}, vos lunettes (commande {numero}) sont prêtes au magasin {magasin}. Reste à payer : {reste}. À bientôt !"
   },
   "unauthorized": {
     "title": "Access denied",
@@ -290,7 +290,8 @@
     "labExists": "There is already a lab.",
     "inUse": "This item is in use: archive it instead of deleting it.",
     "phoneRequired": "A phone number is required for this client.",
-    "legacyReadOnly": "History order (imported from the Excel file): it can't be changed."
+    "legacyReadOnly": "History order (imported from the Excel file): it can't be changed.",
+    "lensTypeRequired": "The lens type is required when the order has a frame."
   },
   "placeholder": {
     "title": "Coming soon",
@@ -696,6 +697,7 @@
     "og": "LE",
     "odLong": "Right eye",
     "ogLong": "Left eye",
+    "eye": "Eye",
     "sph": "SPH",
     "cyl": "CYL",
     "axis": "AXIS",
@@ -833,6 +835,7 @@
     "outOfStock": "Out of stock",
     "frameDescription": "Colour, size…",
     "frameRequired": "Choose a frame or tick “Frame brought by the client”.",
+    "lensTypeRequired": "Choose the lens type (required with a frame).",
     "noFrameFound": "No frame matches.",
     "showMore": "Show more",
     "lenses": "Lenses",
@@ -853,7 +856,7 @@
     "reste": "Balance due",
     "totalRequired": "Enter the order total.",
     "totalPositive": "The total must be above 0.",
-    "depositTooHigh": "The total must be higher than the deposit.",
+    "depositTooHigh": "The deposit cannot be more than the total.",
     "depositNegative": "The deposit cannot be negative.",
     "summary": "Summary",
     "summaryToggle": "Summary · Due {amount}",
@@ -949,6 +952,7 @@
     "historyCreated": "Order created",
     "historyStatus": "Status: {status}",
     "historyPayment": "{kind} of {amount} ({method})",
+    "historyDiscount": "{source, select, client_pending {Client discount} other {Discount}} of {amount}",
     "historyStock": "Stock {location}: {qty} {product}",
     "notFound": "This order does not exist or is not visible with your role.",
     "backToOrders": "Back to orders",
@@ -1009,8 +1013,12 @@
     "revenue": "the order leaves the statistics; money kept (not refunded) stays in revenue.",
     "confirm": "Cancel the order",
     "done": "Order No. {number} cancelled",
-    "doneBody": "{amount} refunded, stock updated.",
+    "doneBody": "{amount} refunded.",
     "stockBack": "the products go back to the store’s stock;",
+    "returned": "Did the client bring the glasses back to the store?",
+    "returnedHint": "This order was already delivered: pick an answer so the stock is right.",
+    "returnedYes": "Yes, put back in stock",
+    "returnedNo": "No, they keep them",
     "reason": "Cancellation reason",
     "note": "Details (optional)",
     "refundAmount": "Refund (already paid: {paid})",
@@ -1073,6 +1081,7 @@
     "descriptionShared": "Clients are shared by every store.",
     "firstOrder": "First order on {date}",
     "inStores": "in {count} stores",
+    "owed": "still owed: {amount}",
     "loyalSince": "Loyal client since {date}",
     "nameRequired": "Enter the full name (at least 2 characters).",
     "phoneInvalid": "Invalid number (e.g. 06 12 34 56 78).",

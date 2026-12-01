@@ -166,6 +166,7 @@ function LensPicker() {
   const form = useFormContext<OrderFormValues>();
   const lensTypeId = useWatch({ control: form.control, name: "lensTypeId" });
   const treatments = useWatch({ control: form.control, name: "treatmentIds" });
+  const error = form.formState.errors.lensTypeId;
   return (
     <Section title={t("lenses")}>
       <p className="-mt-2 text-sm text-muted-foreground">{t("lensesNoPrice")}</p>
@@ -175,9 +176,17 @@ function LensPicker() {
           label={t("lensType")}
           value={lensTypeId}
           allowEmpty
-          onChange={(v) => form.setValue("lensTypeId", v || undefined)}
+          onChange={(v) => {
+            form.setValue("lensTypeId", v || undefined, { shouldValidate: form.formState.isSubmitted });
+            if (v) form.clearErrors("lensTypeId");
+          }}
           options={data.lensTypes.map((o) => ({ value: o.id, label: localized(o, locale) }))}
         />
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error.message}
+          </p>
+        )}
       </div>
       <div className="space-y-2">
         <Label>{t("treatments")}</Label>

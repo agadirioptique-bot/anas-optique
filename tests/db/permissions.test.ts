@@ -149,6 +149,21 @@ describe.skipIf(!hasDbEnv)("permissions (RLS + RPC checks)", () => {
     expect(insertMovement.error).not.toBeNull();
   });
 
+  it("a secretary can't change her own store's order, payments or history outside the RPCs (QA 2026-12-01)", async () => {
+    const before = await f.secretary.from("orders").select("subtotal, discount_amount, total, status").eq("id", orderA).single();
+    for (const patch of [{ subtotal: 1 }, { discount_amount: 399, discount_source: "admin_free" as const }, { status: "delivered" as const }]) {
+      const update = await f.secretary.from("orders").update(patch).eq("id", orderA).select("id");
+      expect(update.data ?? [], JSON.stringify(patch)).toHaveLength(0);
+    }
+    expect((await f.secretary.from("orders").delete().eq("id", orderA).select("id")).data ?? []).toHaveLength(0);
+    expect((await f.secretary.from("payments").insert({ order_id: orderA, amount: 1, method_id: f.ids.cash, kind: "balance" })).error).not.toBeNull();
+    expect((await f.secretary.from("payments").update({ amount: 1 }).eq("order_id", orderA).select("id")).data ?? []).toHaveLength(0);
+    expect((await f.secretary.from("order_status_history").insert({ order_id: orderA, from_status: "confirmed", to_status: "delivered" })).error).not.toBeNull();
+    expect((await f.secretary.from("order_items").delete().eq("order_id", orderA).select("id")).data ?? []).toHaveLength(0);
+    const after = await f.secretary.from("orders").select("subtotal, discount_amount, total, status").eq("id", orderA).single();
+    expect(after.data).toEqual(before.data);
+  });
+
   it("ledgers are read-only even for the super admin", async () => {
     const update = await f.admin.from("orders").update({ subtotal: 1 }).eq("id", orderB).select("id");
     expect(update.data ?? []).toHaveLength(0);
@@ -182,9 +197,10 @@ describe.skipIf(!hasDbEnv)("permissions (RLS + RPC checks)", () => {
 
     const { data: order } = await f.admin.from("orders").select("client_id").eq("id", orderB).single();
     const stats = await f.secretary.rpc("client_order_stats", { p_client_id: order!.client_id });
-    expect((stats.data as { spent: unknown }).spent).toBeNull();
+    expect(stats.data).toMatchObject({ spent: null, owed: null });
+    // 400 DH order, nothing paid yet: spent = money really paid (QA 2026-12-01), the rest is owed.
     const adminStats = await f.admin.rpc("client_order_stats", { p_client_id: order!.client_id });
-    expect((adminStats.data as { spent: number }).spent).toBe(400);
+    expect(adminStats.data).toMatchObject({ spent: 0, owed: 400 });
 
     const names = await f.secretary.rpc("user_names", { p_ids: [f.adminId] });
     expect(names.data).toEqual([{ id: f.adminId, full_name: "Test Super Admin" }]);

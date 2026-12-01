@@ -22,6 +22,8 @@ describe.skipIf(!hasDbEnv)("notifications", () => {
 
   const count = async (db: Db, kind: string, params: Record<string, unknown>) =>
     (await db.from("notifications").select("id").eq("kind", kind).contains("params", params)).data!.length;
+  const unread = async (db: Db, kind: string, params: Record<string, unknown>) =>
+    (await db.from("notifications").select("id").eq("kind", kind).contains("params", params).is("read_at", null)).data!.length;
 
   const damage = async (store: string, category: string, qty: number) => {
     const { error } = await f.admin.rpc("record_damage", { p_store_id: store, p_category_id: category, p_qty: qty, p_reason: "Test notif" });
@@ -62,14 +64,38 @@ describe.skipIf(!hasDbEnv)("notifications", () => {
     const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
     await f.service.from("orders").update({ created_at: tenDaysAgo }).eq("id", orderId);
     await f.service.from("order_status_history").update({ changed_at: tenDaysAgo }).eq("order_id", orderId);
-    // Moved forward at the end so it doesn't stay stuck on dev.
-    cleanups.push(() => f.secretary.rpc("change_order_status", { p_order_id: orderId, p_to_status: "in_workshop" }));
 
     for (let i = 0; i < 2; i++) expect((await f.service.rpc("notify_stuck_orders")).error).toBeNull();
     const params = { order_id: orderId, status: "confirmed" };
     expect([await count(f.admin, "order_stuck", params), await count(f.secretary, "order_stuck", params)]).toEqual([1, 1]);
-    const { data: note } = await f.admin.from("notifications").select("link, dedupe_key").eq("kind", "order_stuck").contains("params", params).single();
-    expect(note).toEqual({ link: `/orders/${orderId}`, dedupe_key: `order_stuck:${orderId}:confirmed` });
+    const { data: note } = await f.admin.from("notifications").select("link, dedupe_key, params").eq("kind", "order_stuck").contains("params", params).single();
+    expect({ link: note!.link, dedupe_key: note!.dedupe_key }).toEqual({ link: `/orders/${orderId}`, dedupe_key: `order_stuck:${orderId}:confirmed` });
+    expect((note!.params as { since: string | null }).since).not.toBeNull();
+
+    // Once the order moves on (also so it doesn't stay stuck on dev), the alert is read for everyone (QA 2026-12-01).
+    expect([await unread(f.admin, "order_stuck", params), await unread(f.secretary, "order_stuck", params)]).toEqual([1, 1]);
+    expect((await f.secretary.rpc("change_order_status", { p_order_id: orderId, p_to_status: "in_workshop" })).error).toBeNull();
+    expect([await unread(f.admin, "order_stuck", params), await unread(f.secretary, "order_stuck", params)]).toEqual([0, 0]);
+  });
+
+  it("low_stock is read again once refilled or the threshold is removed (QA 2026-12-01)", async () => {
+    const category = await f.newFrameCategory("notif-clear");
+    await f.admin.from("category_thresholds").insert({ store_id: f.storeA, category_id: category, low_stock_min: 2 });
+    await f.addStock(f.storeA, category, 3);
+    const params = { category_id: category, store_id: f.storeA };
+    const both = async () => [await unread(f.admin, "low_stock", params), await unread(f.secretary, "low_stock", params)];
+
+    await damage(f.storeA, category, 1); // 2: crosses
+    expect(await both()).toEqual([1, 1]);
+    await f.addStock(f.storeA, category, 1); // 3: above the minimum again
+    expect(await both()).toEqual([0, 0]);
+
+    await damage(f.storeA, category, 2); // 1: low again, a new alert
+    expect(await both()).toEqual([1, 1]);
+    await f.addStock(f.storeA, category, 1); // 2: refilled but still at the minimum, the alert stays
+    expect(await both()).toEqual([1, 1]);
+    expect((await f.admin.from("category_thresholds").delete().eq("store_id", f.storeA).eq("category_id", category)).error).toBeNull();
+    expect(await both()).toEqual([0, 0]);
   });
 
   it("duplicate_slip_blocked: one per blocked attempt, super admins only", async () => {

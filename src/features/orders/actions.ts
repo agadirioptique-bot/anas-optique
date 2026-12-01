@@ -32,7 +32,7 @@ export async function deliverOrder(input: unknown) {
   return rpc((db) => db.rpc("deliver_order", { p_order_id: p.data.orderId, p_final_payment: payment }));
 }
 
-/** Super admin (checked by the database too): stock back, optional refund ≤ paid. */
+/** Super admin (checked by the database too): stock back (delivered: only if returned), optional refund ≤ paid. */
 export async function cancelOrder(input: unknown) {
   const p = cancelSchema.safeParse(input);
   if (!p.success) return fail("invalidInput");
@@ -44,6 +44,7 @@ export async function cancelOrder(input: unknown) {
       p_note: d.note,
       p_refund_amount: d.refundAmount,
       p_refund_method_id: d.refundMethodId ?? undefined,
+      p_return_stock: d.returnStock,
     }),
   );
 }

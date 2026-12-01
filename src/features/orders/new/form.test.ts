@@ -10,6 +10,7 @@ const FRAME = "11111111-1111-4111-8111-111111111111";
 const LENS = "22222222-2222-4222-8222-222222222222";
 const CASH = "33333333-3333-4333-8333-333333333333";
 const CLIENT = "44444444-4444-4444-8444-444444444444";
+const SINGLE_VISION = "55555555-5555-4555-8555-555555555555";
 
 const data: NewOrderData = {
   stores: [{ id: STORE, name: "Succursale Centre", prefix: "CNT" }],
@@ -41,6 +42,7 @@ const filled = (patch: Partial<OrderFormValues> = {}): OrderFormValues => ({
   fieldValues: { ep_re: "31,5", doctor_name: "Dr X", distance: "40" },
   frameCategoryId: FRAME,
   items: { [LENS]: 2 },
+  lensTypeId: SINGLE_VISION,
   total: 1850,
   deposit: 500,
   ...patch,
@@ -65,6 +67,14 @@ describe("order form", () => {
     expect(paths(filled({ fieldValues: {} }))).toContain("fieldValues.distance");
     expect(paths(filled({ deposit: 2000 }))).toContain("deposit");
     expect(paths(filled({ frameCategoryId: undefined, items: {} }))).toContain("frameCategoryId");
+    expect(paths(filled({ deposit: 1850 }))).toEqual([]); // deposit = total is fine
+  });
+
+  it("needs a lens type for glasses, not for contact lenses alone (QA 2026-12-01)", () => {
+    const paths = (v: OrderFormValues) => schema().safeParse(v).error?.issues.map((i) => i.path.join(".")) ?? [];
+    expect(paths(filled({ lensTypeId: undefined }))).toContain("lensTypeId");
+    expect(paths(filled({ lensTypeId: undefined, frameCategoryId: undefined, ownFrame: true }))).toContain("lensTypeId");
+    expect(paths(filled({ lensTypeId: undefined, frameCategoryId: undefined, total: 500, deposit: 0 }))).toEqual([]);
   });
 
   it("applies a pending discount like create_order", () => {

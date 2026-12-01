@@ -2421,6 +2421,7 @@ export type Database = {
           p_reason_id: string
           p_refund_amount?: number
           p_refund_method_id?: string
+          p_return_stock?: boolean
         }
         Returns: undefined
       }
@@ -2505,6 +2506,15 @@ export type Database = {
       }
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: number }
       notify_stuck_orders: { Args: never; Returns: number }
+      order_discount_events: {
+        Args: { p_order_id: string }
+        Returns: {
+          amount: number
+          applied_at: string
+          applied_by: string
+          discount_source: Database["public"]["Enums"]["discount_source"]
+        }[]
+      }
       record_damage: {
         Args: {
           p_category_id: string

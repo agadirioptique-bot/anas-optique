@@ -327,7 +327,7 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
           <Stat label={t("clients.kpis.orders")} value={stats.orders} hint={stats.stores > 1 ? t("clients.inStores", { count: stats.stores }) : undefined} />
           <Stat label={t("clients.kpis.delivered")} value={stats.delivered} hint={client.is_loyal ? undefined : t("clients.toLoyal", { count: Math.max(0, file.loyaltyThreshold - stats.delivered) })} />
           {isSuperAdmin && stats.spent !== null ? (
-            <Stat label={t("clients.kpis.spent")} value={f.money(stats.spent)} />
+            <Stat label={t("clients.kpis.spent")} value={f.money(stats.spent)} hint={stats.owed ? t("clients.owed", { amount: f.money(stats.owed) }) : undefined} />
           ) : (
             <Stat label={t("clients.kpis.firstOrder")} value={stats.first_order_at ? f.date(stats.first_order_at) : "—"} />
           )}
