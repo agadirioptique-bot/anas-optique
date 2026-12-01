@@ -137,8 +137,10 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
     ...data.payments.map((p) => ({
       at: p.at,
       by: p.by,
-      text: t("detail.historyPayment", { kind: t(`detail.paymentKinds.${p.kind}`), amount: f.money(p.amount), method: p.method ? localized(p.method, locale) : "—" }),
+      // A refund is stored negative; the words already say it goes back to the client.
+      text: t("detail.historyPayment", { kind: t(`detail.paymentKinds.${p.kind}`), amount: f.money(Math.abs(p.amount)), method: p.method ? localized(p.method, locale) : "—" }),
     })),
+    ...data.discounts.map((d) => ({ at: d.at, by: d.by, text: t("detail.historyDiscount", { source: d.source, amount: f.money(d.amount) }) })),
     { at: row.createdAt, by: order.createdBy, text: t("detail.historyCreated") },
   ].sort((a, b) => b.at.localeCompare(a.at));
 

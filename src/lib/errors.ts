@@ -30,6 +30,7 @@ export const ERROR_CODES = [
   "phoneInvalid",
   "phoneRequired",
   "legacyReadOnly",
+  "lensTypeRequired",
   "requiredFieldMissing",
   "invalidPrescription",
   "totalBelowItems",

@@ -29,7 +29,7 @@ const SUPER_ADMIN_ONLY: Record<string, Call> = {
   admin_update_user_access: (f) => ({ p_user_id: f.secretaryId, p_role: "super_admin", p_store_id: null, p_is_active: true }),
   apply_free_discount: (_, c) => ({ p_order_id: c.orderB, p_amount: 1 }),
   approve_charge: () => ({ p_charge_id: some(), p_amount: null }),
-  cancel_order: (_, c) => ({ p_order_id: c.orderB, p_reason_id: some(), p_note: null, p_refund_amount: 0, p_refund_method_id: null }),
+  cancel_order: (_, c) => ({ p_order_id: c.orderB, p_reason_id: some(), p_note: null, p_refund_amount: 0, p_refund_method_id: null, p_return_stock: true }),
   clear_client_discount: (_, c) => ({ p_client_id: c.client }),
   create_purchase: (f) => ({ payload: { supplier_id: f.ids.supplier, receive_store_id: f.storeA, lines: [] } }),
   create_transfer: (f) => ({ p_from_store_id: f.storeA, p_to_store_id: f.storeB, p_lines: [], p_note: null }),
@@ -49,6 +49,7 @@ const STORE_SCOPED: Record<string, Call> = {
   change_order_status: (_, c) => ({ p_order_id: c.orderB, p_to_status: "in_workshop" }),
   create_order: (f) => ({ payload: ownFrameOrder(f, f.storeB) }),
   deliver_order: (_, c) => ({ p_order_id: c.orderB, p_final_payment: null }),
+  order_discount_events: (_, c) => ({ p_order_id: c.orderB }),
   set_prescription_photo: (_, c) => ({ p_order_id: c.orderB, p_path: `orders/${c.orderB}/x.jpg` }),
 };
 

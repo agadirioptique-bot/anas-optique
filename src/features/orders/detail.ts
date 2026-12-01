@@ -41,7 +41,7 @@ export async function getOrderDetail(id: string) {
   if (!overview.data || !order.data) return null;
   const o = order.data;
 
-  const [items, treatments, payments, history, fields, lists, client] = await Promise.all([
+  const [items, treatments, payments, history, fields, lists, client, discounts] = await Promise.all([
     db.from("order_items").select("id, qty, unit_price, product_categories(name, product_types(label_fr, label_en, is_frame))").eq("order_id", id),
     db.from("order_treatments").select("settings_list_items(label_fr, label_en)").eq("order_id", id),
     db.from("payments").select("id, amount, kind, received_at, received_by, settings_list_items(label_fr, label_en)").eq("order_id", id).order("received_at"),
@@ -52,11 +52,17 @@ export async function getOrderDetail(id: string) {
       .select("id, label_fr, label_en")
       .in("id", [o.lens_type_id, o.vision_type_id, o.cancel_reason_id].filter((x): x is string => !!x)),
     db.from("clients").select("id, full_name, phone_e164, has_whatsapp, is_loyal, notes").eq("id", o.client_id).maybeSingle(),
+    // Who gave a discount and when (from the audit log, discount lines only — SPEC §8).
+    db.rpc("order_discount_events", { p_order_id: id }),
   ]);
 
-  const userIds = [o.created_by, o.cancelled_by, ...(history.data ?? []).map((h) => h.changed_by), ...(payments.data ?? []).map((p) => p.received_by)].filter(
-    (x): x is string => !!x,
-  );
+  const userIds = [
+    o.created_by,
+    o.cancelled_by,
+    ...(history.data ?? []).map((h) => h.changed_by),
+    ...(payments.data ?? []).map((p) => p.received_by),
+    ...(discounts.data ?? []).map((d) => d.applied_by),
+  ].filter((x): x is string => !!x);
   const [{ data: names }, photo] = await Promise.all([
     db.rpc("user_names", { p_ids: [...new Set(userIds)] }),
     o.prescription_photo_path ? db.storage.from("private").createSignedUrl(o.prescription_photo_path, 600) : Promise.resolve(null),
@@ -106,6 +112,12 @@ export async function getOrderDetail(id: string) {
       method: p.settings_list_items as Labeled | null,
     })),
     events: (history.data ?? []).map((h) => ({ from: h.from_status as OrderStatus | null, to: h.to_status as OrderStatus, at: h.changed_at, by: h.changed_by ? (name.get(h.changed_by) ?? null) : null })),
+    discounts: (discounts.data ?? []).map((d) => ({
+      amount: d.amount,
+      source: d.discount_source,
+      at: d.applied_at,
+      by: d.applied_by ? (name.get(d.applied_by) ?? null) : null,
+    })),
     fields: (fields.data ?? []).map(
       (f): CustomFieldDef & { isBuiltin: boolean } => ({
         key: f.key,

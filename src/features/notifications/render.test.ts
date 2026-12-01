@@ -36,6 +36,16 @@ describe("notificationView", () => {
     expect(v.body).toBe('order_stuck.body|{"number":"CNT-00832","status":"status:in_workshop","days":5}');
   });
 
+  it("order_stuck counts the days at the alert, not at reading time (QA 2026-12-01)", () => {
+    // Confirmed 23 Nov 17:00 (Casablanca = UTC+1), alert at the 07:00 UTC job on 27 Nov, read on 1 Dec.
+    const alert: NotificationRow = {
+      ...row("order_stuck", { order_id: "o1", display_number: "CHE-00055", status: "confirmed", since: "2026-11-23T16:00:00Z" }),
+      createdAt: "2026-11-27T07:00:00Z",
+    };
+    const v = notificationView(alert, t, status, new Date("2026-12-01T10:00:00Z"));
+    expect(v.body).toBe('order_stuck.body|{"number":"CHE-00055","status":"status:confirmed","days":3}');
+  });
+
   it("duplicate_slip_blocked → the existing order; recurring → charges", () => {
     expect(notificationView(row("duplicate_slip_blocked", { order_id: "o2", display_number: "TSA-1" }), t, status, now).href).toBe("/orders/o2");
     expect(notificationView(row("recurring_charges_pending", { created: 2, count: 4 }), t, status, now).body).toBe('recurring_charges_pending.body|{"created":2,"count":4}');

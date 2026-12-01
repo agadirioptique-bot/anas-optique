@@ -22,7 +22,7 @@ export function PrescriptionTable({ od, og, className }: { od: EyePrescription; 
         <thead className="bg-muted/60 text-xs text-muted-foreground">
           <tr>
             <th scope="col" className="w-14 px-3 py-2 text-left font-medium">
-              <span className="sr-only">{t("odLong")}</span>
+              <span className="sr-only">{t("eye")}</span>
             </th>
             {RX_FIELDS.map((f) => (
               <th key={f} scope="col" className="px-2 py-2 text-right font-medium">

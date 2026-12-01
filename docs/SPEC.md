@@ -295,11 +295,11 @@ All are `security definer`, `set search_path = ''`, check `auth_role()` / `auth_
 
 | Function | Who | What it does |
 |---|---|---|
-| `create_order(payload jsonb)` | secretary (own store), super admin | Validates prescription, slip number uniqueness, stock ≥ qty for each item (lock rows), total ≥ frame_revenue, discount rules; inserts order, items, treatments, first payment (deposit, may be 0), stock movements (`sale`), status history; returns `{ order_id, display_number }`. On duplicate slip: returns `{ error: 'DUPLICATE_SLIP', existing: {display, client, date} }` **and** notifies super admins (do not raise, so the notification is kept). |
+| `create_order(payload jsonb)` | secretary (own store), super admin | Validates prescription, slip number uniqueness, stock ≥ qty for each item (lock rows), total ≥ frame_revenue, discount rules, **lens type required when the order has a frame — the shop's or the client's own** (`OPTICOR:LENS_TYPE_REQUIRED`, decided 2026-12-01; prescription stays optional); inserts order, items, treatments, first payment (deposit, may be 0), stock movements (`sale`), status history; returns `{ order_id, display_number }`. On duplicate slip: returns `{ error: 'DUPLICATE_SLIP', existing: {display, client, date} }` **and** notifies super admins (do not raise, so the notification is kept). |
 | `change_order_status(order_id, to_status)` | secretary (own store), super admin | Allowed moves: forward one step, or back one step (super admin only; down to `confirmed`, never *from* `delivered`). `delivered` only if balance = 0. Writes history. Triggers loyalty check on delivered. |
 | `add_payment(order_id, amount, method_id)` | both | amount > 0 and ≤ balance. |
 | `deliver_order(order_id, final_payment jsonb null)` | both | Optional final payment + status delivered in one transaction. |
-| `cancel_order(order_id, reason_id, note, refund_amount, refund_method_id)` | super admin | Allowed from any status except `cancelled` (delivered included). Status cancelled, `sale_cancel` stock movements (frame/items back), optional refund as negative payment (≤ paid). Never delete. |
+| `cancel_order(order_id, reason_id, note, refund_amount, refund_method_id, return_stock = true)` | super admin | Allowed from any status except `cancelled` (delivered included). Status cancelled, `sale_cancel` stock movements (frame/items back), optional refund as negative payment (≤ paid). Never delete. A **delivered** order puts its items back only when `return_stock` (the client brought the glasses back); before delivery they always go back (decided 2026-12-01). |
 | `set_client_discount(client_id, type, value, note)` / `clear_client_discount` | super admin | Pre-approve a discount for the client's next order. Consumed (cleared) by `create_order` when applied (percent = % of the typed total). |
 | `apply_free_discount(order_id, amount)` | super admin | Before delivery; amount ≤ balance; never brings `total` below `frame_revenue`; not on top of a client discount. |
 | `create_purchase(payload)` | super admin | Purchase + lines + `purchase` stock movements at receive location + optional initial supplier payment (100% / 30% / 50% / custom). |
@@ -316,6 +316,7 @@ Triggers:
 - `stores`: block prefix change if orders exist; auto-create `charge_locations` row on insert.
 - Loyalty: after an order becomes `delivered`, count the client's delivered orders across **all stores**; when it reaches `loyalty_threshold` and `is_loyal = false` → set `is_loyal`, `loyal_since`, notify super admins + secretaries of that order's store (once).
 - Low stock: after a stock movement, if the level crosses **down** to ≤ `low_stock_min` → notify super admins + that store.
+- Stale alerts read themselves (2026-12-01): `order_stuck` when the order leaves that status (or is cancelled); `low_stock` when the level goes back above the minimum, or the threshold is removed or lowered below the level.
 - Audit triggers (5.5).
 
 ---
@@ -354,7 +355,7 @@ Keep the demo's look, layout and interactions (see DESIGN.md). Behaviour changes
 2. *Measurements*: SPH/CYL/AXIS/ADD per eye with ±0.25 steppers, Copy RE → LE, "Reuse last measurements", then built-in + custom fields according to visibility.
 3. *Products & payment*: product type tabs from `product_types`. **Frames: grid of category cards** (name, sale price, "N in stock" in this store; disabled when 0 with tooltip "0 en stock — demander un transfert"). Toggle "Monture du client" (flag shown on the order everywhere). Contact lenses / accessories: category + qty. Lens type (single select) + treatments (multi chips) + lens details (free text) — **no lens prices**. Payment: "Total" typed by secretary (must be ≥ frame/items price), discount line if applied, deposit with 30 / 50 / 100 % chips, payment method, balance due. Confirm → `create_order`.
 
-**Order detail**: keep demo layout (timeline, prescription, products, client card, payments, additional info, history). **Remove the "Costs and margin" panel.** Super admin extra actions in "…" menu: cancel (dialog with reason + refund), move back one step, free discount (before delivery only).
+**Order detail**: keep demo layout (timeline, prescription, products, client card, payments, additional info, history). History lists creation, status changes, payments (refunds shown without sign) and **discounts with who / when** — `order_discount_events(order_id)` (definer, store access; discount lines of that order only, read from `audit_log`), added 2026-12-01. **Remove the "Costs and margin" panel.** Super admin extra actions in "…" menu: cancel (dialog with reason + refund), move back one step, free discount (before delivery only).
 
 **Secretary → admin on WhatsApp** (2026-11-13; *Livrée* added 2026-11-21): when a secretary confirms a new order (wizard success), moves an order to *En succursale* (board, order page) or delivers it (with or without collecting the rest), a prompt offers "Prévenir {admin} sur WhatsApp" for each active super admin with a WhatsApp number; it opens `wa.me` with the message ready (number, client, store, total/deposit, balance due, or — once delivered — « Total de la commande · Avance · Payé aujourd'hui », where avance = paid before the delivery and payé aujourd'hui = collected at the delivery, so they add up to the total) and she taps Send. "Plus tard" skips it; a "Prévenir l'admin" button stays on the order page while the order is *Confirmée*, *En succursale* or *Livrée* (never on imported history). Nothing is sent automatically (that would need the paid WhatsApp Business API). Super admins never get the prompt.
 
@@ -439,7 +440,7 @@ Implement KPIs as SQL functions (`kpi_summary(from, to, store_id)`, `kpi_timeser
 | `duplicate_slip_blocked` | super admins |
 | `recurring_charges_pending` | super admins |
 
-Bell shows unread count; list page `/notifications`; clicking marks read and navigates to `link`.
+Bell shows unread count; list page `/notifications`; clicking marks read and navigates to `link`. Alerts whose problem is gone are marked read by the database (§6 Triggers).
 
 Also `clients_became_loyal` (super admins): summary sent when a new loyalty threshold makes existing clients loyal (phase 5).
 
@@ -449,7 +450,7 @@ Also `clients_became_loyal` (super admins): summary sent when a new loyalty thre
 
 - **Discount vs frame price**: a discount may never bring `total` below `frame_revenue` → `OPTICOR:DISCOUNT_TOO_HIGH`. Discounts only reduce the lens part.
 - **Admin free discount** (before delivery only): amount ≤ current balance, so it never creates money owed back to the client.
-- **Cancel**: any status except `cancelled`, including `delivered` (stock returns, refund optional). **Step back**: super admin only, down to `confirmed`, never from `delivered`.
+- **Cancel**: any status except `cancelled`, including `delivered` (stock returns, refund optional; for a delivered order the dialog asks « Le client a-t-il rendu les lunettes ? » — no → stock unchanged, 2026-12-01). **Step back**: super admin only, down to `confirmed`, never from `delivered`.
 - **Client's own frame**: no frame-type item on the order; `frame_revenue` = sum of other items.
 - **Prescription photo**: uploaded after `create_order` returns the id (`prescriptions/{order_id}/…`). If the upload fails the order stays valid and the order detail shows a "retry upload" action.
 - **Client segments**: based on non-cancelled orders across all stores (New 0–1, Regular 2..N−1, Loyal = `is_loyal`). Cross-store counts for secretaries come from `client_order_stats(client_id)` (security definer, counts only).
@@ -489,11 +490,11 @@ Phase 5 — Settings (2026-11-03):
 
 Phase 6 — Clients & Orders (2026-11-03):
 - `order_overview` view (security_invoker): one row per order for board, list, client file and search (display number, client, money, frame category, `status_since`).
-- `client_directory(q, segment, sort, limit, offset)` (definer, any role): clients with cross-store order counts and segments, **never money**. `client_order_stats` also returns `spent` — super admin only, null for secretaries (money summed in SQL).
+- `client_directory(q, segment, sort, limit, offset)` (definer, any role): clients with cross-store order counts and segments, **never money**. `client_order_stats` also returns `spent` and `owed` — super admin only, null for secretaries (money summed in SQL). Since 2026-12-01: `spent` = payments − refunds of all the client's orders (money kept on a cancelled order included, unpaid balances excluded), `owed` = balance of open orders (shown under « Total dépensé »), `stores` counts app orders only (the « Historique » store is not a shop).
 - `user_names(ids)` (definer, any role) for "by Salma" in timelines/history; `similar_clients(name)` (invoker, trigram ≥ 0.4) for the new-client warning; `set_prescription_photo(order_id, path)` (definer, store access, file must exist under `prescriptions/{order_id}/`).
 - New order: the booklet letter (`orders.booklet`) is an optional "Carnet" field next to the slip number; the slip is checked live and again by `create_order`. An order needs a frame, the client's own frame, or at least one other item. Pending client discount = % of the typed total, applied with a switch.
 - Board: delivered column = last 7 days, cancelled (toggle) = last 30 days; a card is late after `stuck_order_days[status]`. Delivery always goes through `deliver_order` (collect dialog when a balance is due).
-- WhatsApp "ready" message (FR): « Bonjour {prénom}, vos lunettes (commande {N°}) sont prêtes à la {succursale}. Reste à payer : {montant}. À bientôt ! »
+- WhatsApp "ready" message (FR): « Bonjour {prénom}, vos lunettes (commande {N°}) sont prêtes au magasin {succursale}. Reste à payer : {montant}. À bientôt ! » (« au magasin » since 2026-12-01: store names like « l7rouchi » read wrong after « à la »).
 - E2E: `npm run e2e:accounts` provisions DEV-only Playwright users (TSA) with random passwords in git-ignored `e2e/.auth/accounts.json`; `E2E_BASE_URL=http://localhost:3000 npm run test:e2e`.
 
 Phase 7 — Stock (2026-11-03):
@@ -537,6 +538,7 @@ Phase 12 — Notifications (2026-11-04):
 - "Once" per kind and recipient: `client_became_loyal` once per client (dedupe); `low_stock` once per crossing down to ≤ min (a refill and a new crossing notify again); `order_stuck` once per order + status (dedupe, the daily job can run any number of times); `duplicate_slip_blocked` once per blocked attempt, super admins only; `recurring_charges_pending` once per day (dedupe); `clients_became_loyal` once per threshold change that makes clients loyal. Checked in `tests/db/notifications.test.ts` (+ `rules.test.ts` for loyalty).
 - Realtime: `notifications` is in the `supabase_realtime` publication; the app subscribes to `postgres_changes` on its own rows (`user_id=eq.<me>`), RLS still applies. One subscription per signed-in user in `NotificationsProvider`, shared by the top-bar bell and the phone bottom-bar item; a new row bumps the count and shows a toast with "Ouvrir". The server count (app layout) re-syncs it on every `router.refresh()`.
 - Mark read: `mark_notifications_read(ids | null)` (security invoker: own unread rows, `read_at` only). Clicking a notification marks it read and opens its deep link; "Tout marquer comme lu" in the bell and on `/notifications` (chips Toutes / Non lues, unread first).
+- `order_stuck` says how many whole days the order had been in that status **when the alert was raised** (`params.since` → the notification's `created_at`), not on reading day (fixed 2026-12-01).
 - Texts are built in the app from `kind` + `params` (FR/EN): `low_stock` links to `/stock?location=<store>`, `clients_became_loyal` to `/clients?segment=loyal`, orders to `/orders/<id>`, clients to `/clients/<id>`, recurring to `/charges`; an unknown kind falls back to the stored `link`.
 
 Phase 13 — Hardening & production (2026-11-04):

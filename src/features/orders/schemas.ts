@@ -14,6 +14,8 @@ export const cancelSchema = z
     note: z.string().trim().max(300).optional(),
     refundAmount: z.number().min(0).max(10_000_000).multipleOf(0.01),
     refundMethodId: uuid.nullable(),
+    /** Delivered order only: did the client bring the products back? (before delivery they always go back) */
+    returnStock: z.boolean(),
   })
   .refine((v) => v.refundAmount === 0 || !!v.refundMethodId, { path: ["refundMethodId"], message: "method" });
 export const freeDiscountSchema = z.object({ orderId: uuid, amount: money });

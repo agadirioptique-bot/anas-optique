@@ -54,8 +54,10 @@ export function notificationView(n: NotificationRow, t: Translate, statusLabel: 
         p.store_id ? `/stock?location=${str(p.store_id)}` : "/stock",
       );
     case "order_stuck": {
-      const since = p.since ? new Date(str(p.since)).getTime() : now.getTime();
-      const days = Math.max(0, Math.floor((now.getTime() - since) / 86_400_000));
+      // Days in the step when the alert was raised (not today): the alert keeps its own date.
+      const raised = n.createdAt ? new Date(n.createdAt).getTime() : now.getTime();
+      const since = p.since ? new Date(str(p.since)).getTime() : raised;
+      const days = Math.max(0, Math.floor((raised - since) / 86_400_000));
       return view({ number: str(p.display_number), status: statusLabel(str(p.status)), days }, p.order_id ? `/orders/${str(p.order_id)}` : (n.link ?? "/orders"));
     }
     case "duplicate_slip_blocked":

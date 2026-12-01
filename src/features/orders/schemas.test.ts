@@ -10,8 +10,11 @@ describe("order action schemas", () => {
   });
 
   it("need a method for a refund or a final payment", () => {
-    expect(cancelSchema.safeParse({ orderId: ID, reasonId: ID, refundAmount: 100, refundMethodId: null }).success).toBe(false);
-    expect(cancelSchema.safeParse({ orderId: ID, reasonId: ID, refundAmount: 0, refundMethodId: null }).success).toBe(true);
+    expect(cancelSchema.safeParse({ orderId: ID, reasonId: ID, refundAmount: 100, refundMethodId: null, returnStock: true }).success).toBe(false);
+    expect(cancelSchema.safeParse({ orderId: ID, reasonId: ID, refundAmount: 0, refundMethodId: null, returnStock: true }).success).toBe(true);
+    expect(cancelSchema.safeParse({ orderId: ID, reasonId: ID, refundAmount: 0, refundMethodId: null, returnStock: false }).success).toBe(true);
+    // The answer is required: no silent default.
+    expect(cancelSchema.safeParse({ orderId: ID, reasonId: ID, refundAmount: 0, refundMethodId: null }).success).toBe(false);
     expect(deliverSchema.safeParse({ orderId: ID, payment: { amount: 0, methodId: ID } }).success).toBe(false);
     expect(deliverSchema.safeParse({ orderId: ID, payment: null }).success).toBe(true);
   });

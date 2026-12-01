@@ -194,7 +194,7 @@
     "confirmed": "Bonjour {admin}, nouvelle commande {numero} confirmée à {magasin} : {client}, total {total}, avance {avance}.",
     "in_store": "Bonjour {admin}, la commande {numero} ({client}) est arrivée à {magasin}. Reste à payer : {reste}.",
     "delivered": "Bonjour {admin}, la commande {numero} ({client}) a été livrée à {magasin}. Total de la commande : {total} · Avance : {avance} · Payé aujourd'hui : {paye_aujourdhui}.",
-    "client_ready": "Bonjour {prenom}, vos lunettes (commande {numero}) sont prêtes à la {magasin}. Reste à payer : {reste}. À bientôt !"
+    "client_ready": "Bonjour {prenom}, vos lunettes (commande {numero}) sont prêtes au magasin {magasin}. Reste à payer : {reste}. À bientôt !"
   },
   "unauthorized": {
     "title": "Accès non autorisé",
@@ -290,7 +290,8 @@
     "labExists": "Il existe déjà un laboratoire.",
     "inUse": "Cet élément est utilisé : archivez-le plutôt que de le supprimer.",
     "phoneRequired": "Le numéro de téléphone est obligatoire pour ce client.",
-    "legacyReadOnly": "Commande historique (importée du fichier Excel) : elle ne peut pas être modifiée."
+    "legacyReadOnly": "Commande historique (importée du fichier Excel) : elle ne peut pas être modifiée.",
+    "lensTypeRequired": "Le type de verres est obligatoire quand la commande a une monture."
   },
   "placeholder": {
     "title": "Bientôt disponible",
@@ -696,6 +697,7 @@
     "og": "OG",
     "odLong": "Œil droit",
     "ogLong": "Œil gauche",
+    "eye": "Œil",
     "sph": "SPH",
     "cyl": "CYL",
     "axis": "AXE",
@@ -833,6 +835,7 @@
     "outOfStock": "Rupture",
     "frameDescription": "Couleur, taille…",
     "frameRequired": "Choisissez une monture ou cochez « Monture apportée par le client ».",
+    "lensTypeRequired": "Choisissez le type de verres (obligatoire avec une monture).",
     "noFrameFound": "Aucune monture ne correspond.",
     "showMore": "Afficher plus",
     "lenses": "Verres",
@@ -853,7 +856,7 @@
     "reste": "Reste à payer",
     "totalRequired": "Saisissez le total de la commande.",
     "totalPositive": "Le total doit être supérieur à 0.",
-    "depositTooHigh": "Le total doit être supérieur à l'avance.",
+    "depositTooHigh": "L'avance ne peut pas dépasser le total.",
     "depositNegative": "L'avance ne peut pas être négative.",
     "summary": "Récapitulatif",
     "summaryToggle": "Récapitulatif · Reste {amount}",
@@ -949,6 +952,7 @@
     "historyCreated": "Commande créée",
     "historyStatus": "Statut : {status}",
     "historyPayment": "{kind} de {amount} ({method})",
+    "historyDiscount": "{source, select, client_pending {Remise client} other {Remise}} de {amount}",
     "historyStock": "Stock {location} : {qty} {product}",
     "notFound": "Cette commande n'existe pas ou n'est pas visible avec votre rôle.",
     "backToOrders": "Retour aux commandes",
@@ -1009,8 +1013,12 @@
     "revenue": "la commande sort des statistiques ; l'argent gardé (non remboursé) reste dans le chiffre d'affaires.",
     "confirm": "Annuler la commande",
     "done": "Commande N° {number} annulée",
-    "doneBody": "{amount} remboursés, stock remis à jour.",
+    "doneBody": "{amount} remboursés.",
     "stockBack": "les produits retournent en stock dans la succursale ;",
+    "returned": "Le client a-t-il rendu les lunettes au magasin ?",
+    "returnedHint": "Commande déjà livrée : choisissez une réponse pour savoir si le stock change.",
+    "returnedYes": "Oui, remettre en stock",
+    "returnedNo": "Non, il les garde",
     "reason": "Motif d’annulation",
     "note": "Précision (facultatif)",
     "refundAmount": "Remboursement (déjà payé : {paid})",
@@ -1073,6 +1081,7 @@
     "descriptionShared": "Les clients sont partagés par toutes les succursales.",
     "firstOrder": "Première commande le {date}",
     "inStores": "dans {count} succursales",
+    "owed": "reste à payer : {amount}",
     "loyalSince": "Client fidèle depuis le {date}",
     "nameRequired": "Saisissez le nom complet (2 caractères minimum).",
     "phoneInvalid": "Numéro invalide (ex. 06 12 34 56 78).",

@@ -41,7 +41,7 @@ describe("admin WhatsApp messages", () => {
 
   it("client message: first name, number, store, balance", () => {
     expect(fillTemplate(fr.whatsappMessages.client_ready, clientMessageVars({ ...order, clientName: "Salma Bennani", balance: 1100 }, money))).toBe(
-      "Bonjour Salma, vos lunettes (commande MRF-01215) sont prêtes à la Succursale Maârif. Reste à payer : 1 100 DH. À bientôt !",
+      "Bonjour Salma, vos lunettes (commande MRF-01215) sont prêtes au magasin Succursale Maârif. Reste à payer : 1 100 DH. À bientôt !",
     );
   });
 

@@ -162,6 +162,51 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
     );
   });
 
+  it("a delivered order cancelled while the client keeps the glasses leaves the stock as it is (QA 2026-12-01)", async () => {
+    const category = await f.newFrameCategory("cancel-delivered");
+    await f.addStock(f.storeA, category, 3);
+    const deliver = async () => {
+      const order = await createOrder(f.secretary, ownFrameOrder(f, f.storeA, { client_own_frame: false, items: [{ category_id: category, qty: 1 }] }));
+      await moveTo(f.secretary, order.order_id, ["in_workshop", "prepared", "in_store"]);
+      const { error } = await f.secretary.rpc("deliver_order", { p_order_id: order.order_id, p_final_payment: { amount: 400, method_id: f.ids.cash } });
+      if (error) throw error;
+      return order.order_id;
+    };
+    const cancel = (orderId: string, returnStock: boolean) =>
+      f.admin.rpc("cancel_order", { p_order_id: orderId, p_reason_id: f.ids.cancelReason, p_return_stock: returnStock });
+
+    const kept = await deliver();
+    expect(await f.stockOf(f.admin, f.storeA, category)).toBe(2);
+    expect((await cancel(kept, false)).error).toBeNull();
+    expect(await f.stockOf(f.admin, f.storeA, category)).toBe(2); // the frame left with the client
+
+    const returned = await deliver();
+    expect((await cancel(returned, true)).error).toBeNull();
+    expect(await f.stockOf(f.admin, f.storeA, category)).toBe(2); // 1 sold, 1 back
+
+    // Before delivery the frame is still in the shop: it always goes back.
+    const open = await createOrder(f.secretary, ownFrameOrder(f, f.storeA, { client_own_frame: false, items: [{ category_id: category, qty: 1 }] }));
+    expect(await f.stockOf(f.admin, f.storeA, category)).toBe(1);
+    expect((await cancel(open.order_id, false)).error).toBeNull();
+    expect(await f.stockOf(f.admin, f.storeA, category)).toBe(2);
+  });
+
+  it("glasses need a lens type, the shop's frame or the client's own (QA 2026-12-01)", async () => {
+    const category = await f.newFrameCategory("lens-type");
+    await f.addStock(f.storeA, category, 1);
+    expectDbError(
+      (await f.secretary.rpc("create_order", { payload: ownFrameOrder(f, f.storeA, { lens_type_id: null }) as Json })).error,
+      "LENS_TYPE_REQUIRED",
+    );
+    expectDbError(
+      (await f.secretary.rpc("create_order", {
+        payload: ownFrameOrder(f, f.storeA, { client_own_frame: false, items: [{ category_id: category, qty: 1 }], lens_type_id: null }) as Json,
+      })).error,
+      "LENS_TYPE_REQUIRED",
+    );
+    expect(await f.stockOf(f.admin, f.storeA, category)).toBe(1); // nothing was sold
+  });
+
   it("discounts never go below the frame price; a client discount is consumed once", async () => {
     const category = await f.newFrameCategory("discount");
     await f.addStock(f.storeA, category, 2);
@@ -180,12 +225,37 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
     const { data: saved } = await f.admin.from("orders").select("total, discount_source").eq("id", withDiscount.order_id).single();
     expect(saved).toEqual({ total: 360, discount_source: "client_pending" });
 
+    // Order history (QA 2026-12-01): who gave each discount, for the admin and the store's secretary.
+    const events = async (db: Db, orderId: string) =>
+      ((await db.rpc("order_discount_events", { p_order_id: orderId })).data ?? []).map((e) => ({ amount: e.amount, source: e.discount_source, by: e.applied_by }));
+    expect(await events(f.admin, created.order_id)).toEqual([{ amount: 50, source: "admin_free", by: f.adminId }]);
+    expect(await events(f.secretary, created.order_id)).toEqual([{ amount: 50, source: "admin_free", by: f.adminId }]);
+    expect(await events(f.admin, withDiscount.order_id)).toEqual([{ amount: 40, source: "client_pending", by: f.secretaryId }]);
+
     expectDbError(
       (await f.secretary.rpc("create_order", {
         payload: ownFrameOrder(f, f.storeA, { new_client: undefined, client_id: order!.client_id, apply_client_discount: true }),
       })).error,
       "NO_PENDING_DISCOUNT",
     );
+  });
+
+  it("client file: money really paid and still owed, history store not counted (QA 2026-12-01)", async () => {
+    const order = await createOrder(f.secretary, ownFrameOrder(f, f.storeA, { subtotal: 1000, deposit: { amount: 300, method_id: f.ids.cash } }));
+    const { data: row } = await f.admin.from("orders").select("client_id").eq("id", order.order_id).single();
+    const stats = async (db: Db) => (await db.rpc("client_order_stats", { p_client_id: row!.client_id })).data as Record<string, unknown>;
+    expect(await stats(f.admin)).toMatchObject({ orders: 1, stores: 1, spent: 300, owed: 700 });
+    expect(await stats(f.secretary)).toMatchObject({ orders: 1, spent: null, owed: null });
+
+    // Cancelled with 100 refunded: the shop kept 200, nothing is owed any more.
+    const { error } = await f.admin.rpc("cancel_order", {
+      p_order_id: order.order_id,
+      p_reason_id: f.ids.cancelReason,
+      p_refund_amount: 100,
+      p_refund_method_id: f.ids.cash,
+    });
+    expect(error).toBeNull();
+    expect(await stats(f.admin)).toMatchObject({ orders: 0, spent: 200, owed: 0 });
   });
 
   it("a supplier payment creates exactly one read-only charge", async () => {

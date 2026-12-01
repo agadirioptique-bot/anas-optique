@@ -204,15 +204,27 @@ function CancelDialog({ row, methods, reasons, onClose }: { row: OrderRow; metho
   const [note, setNote] = useState("");
   const [refund, setRefund] = useState<number | undefined>(row.paid > 0 ? row.paid : 0);
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
+  // Delivered: the glasses left with the client, so ask whether they came back (no default answer).
+  const delivered = row.status === "delivered";
+  const [returned, setReturned] = useState<"yes" | "no" | "">("");
   const [pending, setPending] = useState(false);
   const refundError = refund !== undefined && refund > row.paid ? t("cancel.refundTooHigh", { amount: f.money(row.paid) }) : null;
+  const ready = !!reasonId && !refundError && (!delivered || returned !== "");
 
   const submit = async () => {
-    if (!reasonId || refundError) return;
+    if (!ready) return;
     setPending(true);
     const amount = refund ?? 0;
     const done = await run(
-      () => cancelOrder({ orderId: row.id, reasonId, note: note || undefined, refundAmount: amount, refundMethodId: amount > 0 ? methodId : null }),
+      () =>
+        cancelOrder({
+          orderId: row.id,
+          reasonId,
+          note: note || undefined,
+          refundAmount: amount,
+          refundMethodId: amount > 0 ? methodId : null,
+          returnStock: !delivered || returned === "yes",
+        }),
       () => toast.success(t("cancel.done", { number: row.displayNumber }), { description: amount > 0 ? t("cancel.doneBody", { amount: f.money(amount) }) : undefined }),
     );
     setPending(false);
@@ -230,7 +242,7 @@ function CancelDialog({ row, methods, reasons, onClose }: { row: OrderRow; metho
           <Button variant="outline" onClick={onClose} disabled={pending}>
             {t("common.back")}
           </Button>
-          <Button variant="destructive" className="bg-destructive text-white hover:bg-destructive/90" onClick={submit} disabled={pending || !reasonId || !!refundError}>
+          <Button variant="destructive" className="bg-destructive text-white hover:bg-destructive/90" onClick={submit} disabled={pending || !ready}>
             {pending && <Loader2 className="animate-spin" />}
             {t("cancel.confirm")}
           </Button>
@@ -239,9 +251,35 @@ function CancelDialog({ row, methods, reasons, onClose }: { row: OrderRow; metho
     >
       <div className="space-y-5">
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>{t("cancel.stockBack")}</li>
+          {!delivered && <li>{t("cancel.stockBack")}</li>}
           <li>{t("cancel.revenue")}</li>
         </ul>
+        {delivered && (
+          <div className="space-y-2">
+            <Label id="cancel-returned">{t("cancel.returned")}</Label>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-labelledby="cancel-returned"
+              aria-describedby={returned === "" ? "cancel-returned-hint" : undefined}
+              value={returned}
+              onValueChange={(v) => setReturned(v as "yes" | "no" | "")}
+              className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2"
+              spacing={2}
+            >
+              {(["yes", "no"] as const).map((v) => (
+                <ToggleGroupItem key={v} value={v} className="h-11 rounded-lg! data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground">
+                  {t(v === "yes" ? "cancel.returnedYes" : "cancel.returnedNo")}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {returned === "" && (
+              <p id="cancel-returned-hint" className="text-sm text-muted-foreground">
+                {t("cancel.returnedHint")}
+              </p>
+            )}
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="cancel-reason">{t("cancel.reason")}</Label>
           <Select value={reasonId} onValueChange={setReasonId}>

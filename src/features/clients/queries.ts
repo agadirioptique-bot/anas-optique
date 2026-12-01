@@ -40,8 +40,10 @@ export interface ClientStats {
   stores: number;
   first_order_at: string | null;
   last_order_at: string | null;
-  /** Super admin only (null for secretaries). */
+  /** Super admin only (null for secretaries): payments − refunds, cancelled orders included. */
   spent: number | null;
+  /** Super admin only (null for secretaries): still due on open orders. */
+  owed: number | null;
 }
 
 /** Client file: the client, cross-store counts, and the orders the user may see (RLS). */
