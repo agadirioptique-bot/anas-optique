@@ -23,7 +23,8 @@ export interface OrderRow {
   discountAmount: number;
   ownFrame: boolean;
   frameName: string | null;
-  createdAt: string;
+  /** null: Excel history line without a date (SPEC §12) — never on the board, the workshop or the dashboard. */
+  createdAt: string | null;
   statusSince: string;
 }
 
@@ -46,8 +47,8 @@ export function toOrderRow(r: Partial<OverviewRow>): OrderRow {
     discountAmount: r.discount_amount ?? 0,
     ownFrame: !!r.client_own_frame,
     frameName: r.frame_name ?? null,
-    createdAt: r.created_at!,
-    statusSince: r.status_since ?? r.created_at!,
+    createdAt: r.created_at ?? null,
+    statusSince: r.status_since ?? r.created_at ?? "",
   };
 }
 
@@ -84,7 +85,7 @@ const LIST_LIMIT = 500;
  */
 export async function getOrderList(storeId: string | null, filters: OrderListFilters): Promise<{ rows: OrderRow[]; total: number }> {
   const db = await createClient();
-  let query = db.from("order_overview").select(COLUMNS, { count: "exact" }).order("created_at", { ascending: false }).limit(LIST_LIMIT);
+  let query = db.from("order_overview").select(COLUMNS, { count: "exact" }).order("created_at", { ascending: false, nullsFirst: false }).limit(LIST_LIMIT);
   if (storeId) query = query.eq("store_id", storeId);
   if (filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.period !== "any") query = query.gte("created_at", new Date(Date.now() - PERIOD_DAYS[filters.period] * 86_400_000).toISOString());

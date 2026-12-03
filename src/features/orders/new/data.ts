@@ -19,7 +19,8 @@ export interface ClientForOrder {
   loyal_since: string | null;
   orders: number;
   pendingDiscount: { type: "percent" | "amount"; value: number; note: string | null } | null;
-  lastRx: { od: EyePrescription; og: EyePrescription; at: string } | null;
+  /** at null: Excel history line without a date (SPEC §12). */
+  lastRx: { od: EyePrescription; og: EyePrescription; at: string | null } | null;
 }
 
 export interface NewOrderData {
@@ -48,13 +49,15 @@ export async function loadClientForOrder(id: string): Promise<ClientForOrder | n
       .select("created_at, re_sph, re_cyl, re_axis, re_add, le_sph, le_cyl, le_axis, le_add")
       .eq("client_id", id)
       .neq("status", "cancelled")
-      .order("created_at", { ascending: false })
+      // Undated history lines after the dated ones; among them the highest slip (slips follow time).
+      .order("created_at", { ascending: false, nullsFirst: false })
+      .order("slip_number", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
   const c = client.data;
   if (!c) return null;
-  const rx = last.data as Parameters<typeof eyesFromRow>[0] & { created_at: string } | null;
+  const rx = last.data as Parameters<typeof eyesFromRow>[0] & { created_at: string | null } | null;
   return {
     id: c.id,
     full_name: c.full_name,

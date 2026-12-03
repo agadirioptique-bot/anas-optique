@@ -9,8 +9,12 @@ interface Labeled {
   label_en: string;
 }
 
-/** One card of the workshop queue: the order, its prescription and what to make. */
-export interface WorkshopOrder extends OrderRow {
+/**
+ * One card of the workshop queue: the order, its prescription and what to make.
+ * Only app orders reach the queue (the Excel history is delivered), so the date is always known.
+ */
+export interface WorkshopOrder extends Omit<OrderRow, "createdAt"> {
+  createdAt: string;
   rx: { od: EyePrescription; og: EyePrescription };
   lensType: Labeled | null;
   treatments: Labeled[];
@@ -45,6 +49,7 @@ export async function getWorkshopQueue(storeId: string | null): Promise<Workshop
     const d = byId.get(r.id!);
     return {
       ...toOrderRow(r),
+      createdAt: r.created_at!,
       rx: eyesFromRow({
         re_sph: r.re_sph, re_cyl: r.re_cyl, re_axis: r.re_axis, re_add: r.re_add,
         le_sph: r.le_sph, le_cyl: r.le_cyl, le_axis: r.le_axis, le_add: r.le_add,

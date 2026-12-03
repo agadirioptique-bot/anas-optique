@@ -211,6 +211,9 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
   const router = useRouter();
   const run = useSettingsAction();
   const { client, stats, orders } = file;
+  // Excel history lines may have no date (SPEC §12): then the first order's date is unknown.
+  const firstUnknown = orders.some((o) => o.status !== "cancelled" && !o.created_at);
+  const firstOrder = firstUnknown ? null : stats.first_order_at;
   const [editOpen, setEditOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -229,7 +232,7 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
         </Link>
       ),
     },
-    { id: "date", header: t("orders.columns.date"), sortValue: (o) => o.created_at ?? "", cell: (o) => <span className="num text-muted-foreground">{f.date(o.created_at!)}</span> },
+    { id: "date", header: t("orders.columns.date"), sortValue: (o) => o.created_at ?? "", cell: (o) => <span className="num text-muted-foreground">{f.date(o.created_at)}</span> },
     { id: "location", header: t("orders.columns.location"), cell: (o) => o.store_name, hideBelow: "lg" },
     { id: "status", header: t("orders.columns.status"), cell: (o) => <StatusBadge status={o.status!} /> },
     { id: "total", header: t("orders.columns.total"), align: "right", cell: (o) => <span className="num font-medium">{f.money(o.total ?? 0)}</span> },
@@ -241,7 +244,13 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
       <PageHeader
         backHref="/clients"
         title={client.full_name}
-        description={stats.first_order_at ? t("clients.firstOrder", { date: f.date(stats.first_order_at) }) : t("clients.since", { date: f.date(client.created_at) })}
+        description={
+          firstOrder
+            ? t("clients.firstOrder", { date: f.date(firstOrder) })
+            : stats.orders > 0
+              ? t("clients.firstOrderUnknown")
+              : t("clients.since", { date: f.date(client.created_at) })
+        }
         actions={
           <>
             <Button variant="outline" onClick={() => setEditOpen(true)}>
@@ -280,10 +289,10 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
         </div>
       </PageHeader>
 
-      {client.is_loyal && client.loyal_since && (
+      {client.is_loyal && (
         <p className="mb-4 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           <Star className="size-4 fill-current" aria-hidden="true" />
-          {t("clients.loyalSince", { date: f.date(client.loyal_since) })}
+          {client.loyal_since ? t("clients.loyalSince", { date: f.date(client.loyal_since) }) : t("clients.loyalNoDate")}
         </p>
       )}
 
@@ -323,9 +332,9 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
           {isSuperAdmin && stats.spent !== null ? (
             <Stat label={t("clients.kpis.spent")} value={f.money(stats.spent)} hint={stats.owed ? t("clients.owed", { amount: f.money(stats.owed) }) : undefined} />
           ) : (
-            <Stat label={t("clients.kpis.firstOrder")} value={stats.first_order_at ? f.date(stats.first_order_at) : "—"} />
+            <Stat label={t("clients.kpis.firstOrder")} value={firstOrder ? f.date(firstOrder) : stats.orders > 0 ? f.date(null) : "—"} />
           )}
-          <Stat label={t("clients.kpis.lastVisit")} value={stats.last_order_at ? f.date(stats.last_order_at) : "—"} hint={stats.last_order_at ? f.relative(stats.last_order_at) : undefined} />
+          <Stat label={t("clients.kpis.lastVisit")} value={stats.last_order_at ? f.date(stats.last_order_at) : stats.orders > 0 ? f.date(null) : "—"} hint={stats.last_order_at ? f.relative(stats.last_order_at) : undefined} />
         </CardContent>
       </Card>
 
@@ -347,7 +356,7 @@ export function ClientDetail({ file, isSuperAdmin, ownStoreId }: { file: ClientF
               <Link href={`/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="num block font-semibold text-primary">
-                    {o.display_number} <span className="text-xs font-normal text-muted-foreground">{f.date(o.created_at!)}</span>
+                    {o.display_number} <span className="text-xs font-normal text-muted-foreground">{f.date(o.created_at)}</span>
                   </span>
                   <StatusBadge status={o.status!} className="mt-1" />
                 </span>

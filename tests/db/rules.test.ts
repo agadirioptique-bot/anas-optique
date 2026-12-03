@@ -339,4 +339,20 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
     const secretaryNotes = await f.secretary.from("notifications").select("id").eq("dedupe_key", `client_became_loyal:${clientId}`);
     expect(secretaryNotes.data).toHaveLength(1);
   });
+
+  it("an app order, its payments and its status history always have a date (only the Excel history may not, SPEC §12)", async () => {
+    const created = await createOrder(f.secretary, ownFrameOrder(f, f.storeA));
+    const id = created.order_id;
+    expect((await f.service.from("orders").update({ created_at: null }).eq("id", id)).error?.code).toBe("23514");
+    expectDbError(
+      (await f.service.from("payments").insert({ order_id: id, amount: 10, method_id: f.ids.cash, kind: "balance", received_at: null })).error,
+      "INVALID_INPUT",
+    );
+    expectDbError(
+      (await f.service.from("order_status_history").insert({ order_id: id, from_status: "confirmed", to_status: "in_workshop", changed_at: null })).error,
+      "INVALID_INPUT",
+    );
+    const { data } = await f.admin.from("order_overview").select("created_at, paid").eq("id", id).single();
+    expect(data!.created_at).not.toBeNull();
+  });
 });

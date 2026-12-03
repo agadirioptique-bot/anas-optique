@@ -36,4 +36,12 @@ describe("rxPoints", () => {
   it("skips orders without any prescription", () => {
     expect(rxPoints([order({ re_sph: null, le_sph: null, re_cyl: null, le_cyl: null })])).toEqual([]);
   });
+
+  it("leaves Excel history lines without a date out of the timeline (SPEC §12)", () => {
+    const points = rxPoints([
+      order({ id: "undated", display_number: "HIS-00300", status: "delivered", created_at: null }),
+      order({ id: "dated", display_number: "HIS-00301", status: "delivered", created_at: "2022-03-01T11:00:00Z" }),
+    ]);
+    expect(points.map((p) => p.key)).toEqual(["dated"]);
+  });
 });

@@ -5,9 +5,9 @@ SQL batches; test_legacy_parse.py covers the odd values found in the real file.
 """
 from __future__ import annotations
 
-import datetime as dt
 import difflib
 import re
+import unicodedata
 
 PAID_WORDS = {"POYE", "PYE", "POYR", "P0Y", "P0YE", "PAYE", "PAYÉ"}
 NUM = r"[+-]?\d+(?:\.\d+)?"
@@ -79,6 +79,31 @@ def same_person(a: str, b: str) -> bool:
         return True
     short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
     return all(any(_tok_eq(x, y) for y in long_) for x in short)
+
+
+def ascii_words(name: str) -> list[str]:
+    """Lower-case words without accents or punctuation: « Fatima-Zahra EL ÂMRI » -> fatima zahra el amri."""
+    t = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    return re.findall(r"[a-z]+", t)
+
+
+def spelling_key(word: str) -> str:
+    """Same key for the usual spellings of one word: doubled letters, ou/u, g/k/q, ph/f, and the
+    vowels after the first letter (« Fakrach » / « Fagrach », « Moussaid » / « Mousaid »)."""
+    w = re.sub(r"(.)\1+", r"\1", word)
+    w = w.replace("ou", "u").replace("ph", "f").replace("q", "k").replace("g", "k")
+    w = re.sub(r"(.)\1+", r"\1", w)
+    return w[:1] + re.sub(r"[aeiouy]", "", w[1:])
+
+
+def person_key(name: str) -> str | None:
+    """Key of « same last name + first name, whatever the writing » (decided 2026-12-03): case,
+    accents, word order and spelling ignored. Only for names of 2 real words or more (el / ben / ait…
+    and words under 3 letters left out); a first name alone gives None and is never merged by name."""
+    words = [w for w in ascii_words(name) if w not in STOP and len(w) >= 3]
+    if len(words) < 2:
+        return None
+    return " ".join(sorted(spelling_key(w) for w in words))
 
 
 # ---------------------------------------------------------------------------- money
@@ -233,57 +258,3 @@ def parse_treatment(v):
     if raw and not (lens_type or treats or details):
         probs.append(f"traitement non reconnu « {raw} »")
     return lens_type, sorted(set(treats)), details, probs, None
-
-
-# ---------------------------------------------------------------------------- dates
-def estimate_dates(points, anchors, first_day=None, last_day=None):
-    """points: [(booklet_order, slip)] in sheet order; anchors: {index: date} for the rows that
-    carry a date. Dates of the other rows are interpolated on the slip number between the two
-    nearest anchors (slips follow time). Before the first / after the last anchor they are
-    interpolated towards first_day (first slip) / last_day (last slip) when given, else
-    extrapolated at the average pace. Returns a list of (date, exact: bool)."""
-    seq = []  # running slip number across booklets so carnet B follows carnet A
-    offset, last = 0, None
-    for booklet_order, slip in points:
-        if slip is None:
-            seq.append(None)
-            continue
-        if last is not None and booklet_order > last[0]:
-            offset = last[1] + offset
-        seq.append(offset + slip)
-        last = (booklet_order, slip)
-    known = sorted({(seq[i], d) for i, d in anchors.items() if seq[i] is not None}, key=lambda x: x[0])
-    # keep anchors that go forward in time
-    clean = []
-    for x, d in known:
-        if not clean or (x > clean[-1][0] and d >= clean[-1][1]):
-            clean.append((x, d))
-    xs = [x for x in seq if x is not None]
-    if clean and first_day and xs and min(xs) < clean[0][0] and first_day <= clean[0][1]:
-        clean.insert(0, (min(xs), first_day))
-    if clean and last_day and xs and max(xs) > clean[-1][0] and last_day >= clean[-1][1]:
-        clean.append((max(xs), last_day))
-    if len(clean) >= 2:
-        span_days = (clean[-1][1] - clean[0][1]).days
-        pace = (clean[-1][0] - clean[0][0]) / span_days if span_days else 1.0
-    else:
-        pace = 1.0
-    out = []
-    for i, x in enumerate(seq):
-        if i in anchors:
-            out.append((anchors[i], True))
-            continue
-        if x is None or not clean:
-            out.append((None, False))
-            continue
-        if x <= clean[0][0]:
-            d = clean[0][1] - dt.timedelta(days=round((clean[0][0] - x) / pace))
-        elif x >= clean[-1][0]:
-            d = clean[-1][1] + dt.timedelta(days=round((x - clean[-1][0]) / pace))
-        else:
-            for (x1, d1), (x2, d2) in zip(clean, clean[1:]):
-                if x1 <= x <= x2:
-                    d = d1 + dt.timedelta(days=round((x - x1) / (x2 - x1) * (d2 - d1).days))
-                    break
-        out.append((d, False))
-    return out

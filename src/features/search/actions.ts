@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export interface SearchResults {
   clients: { id: string; full_name: string; phone_e164: string | null; is_loyal: boolean }[];
-  orders: { id: string; display_number: string; client_name: string; status: OrderStatus; created_at: string }[];
+  orders: { id: string; display_number: string; client_name: string; status: OrderStatus; created_at: string | null }[];
 }
 
 const EMPTY: SearchResults = { clients: [], orders: [] };

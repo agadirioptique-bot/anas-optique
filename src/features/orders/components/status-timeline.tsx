@@ -9,12 +9,16 @@ import { cn } from "@/lib/utils";
 
 export interface StatusEvent {
   to: OrderStatus;
-  at: string;
+  /** null: Excel history line without a date (SPEC §12). */
+  at: string | null;
   by: string | null;
 }
 
-/** Steps confirmed → delivered with who/when, plus a red end node when cancelled (demo). */
-export function StatusTimeline({ status, events }: { status: OrderStatus; events: StatusEvent[] }) {
+/**
+ * Steps confirmed → delivered with who/when, plus a red end node when cancelled (demo).
+ * dateOnly: Excel history, whose sheet has no time of day.
+ */
+export function StatusTimeline({ status, events, dateOnly = false }: { status: OrderStatus; events: StatusEvent[]; dateOnly?: boolean }) {
   const t = useTranslations();
   const f = useFormat();
   // Latest event per status (an order can step back and forward again).
@@ -72,7 +76,7 @@ export function StatusTimeline({ status, events }: { status: OrderStatus; events
               </span>
               {step.event ? (
                 <span className="block text-xs text-muted-foreground">
-                  <span className="num">{f.dateTime(step.event.at)}</span>
+                  <span className="num">{dateOnly ? f.date(step.event.at) : f.dateTime(step.event.at)}</span>
                   <br className="hidden sm:block" />
                   {step.event.by && <span className="sm:hidden"> · </span>}
                   {step.event.by}

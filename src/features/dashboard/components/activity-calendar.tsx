@@ -156,7 +156,7 @@ export function ActivityCalendar({ activity }: { activity: KpiActivity }) {
                   date: format.dateTime(noon(tip.d), { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
                 })}
               </p>
-              {tipDay?.legacy && <p className="text-muted-foreground">{t("estimated")}</p>}
+              {tipDay?.legacy && <p className="text-muted-foreground">{t("history")}</p>}
             </div>
           )}
 
