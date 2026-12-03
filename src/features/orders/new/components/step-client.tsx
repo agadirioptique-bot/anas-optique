@@ -183,7 +183,7 @@ function SelectedClient() {
           <Gift className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div>
             <p className="font-semibold">{t("loyalBanner")}</p>
-            <p className="text-sm opacity-90">{t("loyalSinceBody", { count: client.orders, date: client.loyal_since ? f.date(client.loyal_since) : "—" })}</p>
+            <p className="text-sm opacity-90">{client.loyal_since ? t("loyalSinceBody", { count: client.orders, date: f.date(client.loyal_since) }) : t("loyalBody", { count: client.orders })}</p>
           </div>
         </div>
       )}

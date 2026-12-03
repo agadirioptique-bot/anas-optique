@@ -103,17 +103,66 @@ class SamePerson(unittest.TestCase):
         shared = [c for c in clients if c["shared_phone"]]
         self.assertEqual(len(shared), 2)
 
+    def test_same_name_is_one_client_whatever_the_phone(self):
+        def o(row, name, phone):
+            return {"row": row, "name": lp.clean_name(name), "phone": phone, "slip": row, "booklet": "",
+                    "raw": {"tel": phone or ""}}
+        orders = [
+            o(1, "Aicha Chakroun", "+212601751991"),
+            o(2, "Chakroun Aicha", "+212672704294"),   # other phone, other word order
+            o(3, "Aicha Chakroun", "+212672704294"),
+            o(4, "Maryam Fakrach", None),
+            o(5, "Fagrach Maryam", "+212678499442"),   # spelling, with and without phone
+            o(6, "Zahra", "+212611111111"),
+            o(7, "Zahra", "+212622222222"),           # first name alone: never merged by name
+        ]
+        clients = bi.group_clients(orders)
+        by_row = {x["row"]: x["client"] for x in orders}
+        self.assertIs(by_row[1], by_row[2])
+        self.assertIs(by_row[1], by_row[3])
+        self.assertEqual(by_row[1]["phone"], "+212672704294")  # the most used one
+        self.assertEqual(by_row[1]["other_phones"], ["+212601751991"])
+        self.assertIn("Autres téléphones : 06 01 75 19 91", by_row[1]["notes"])
+        self.assertEqual(by_row[1]["merge"], "même écriture")
+        self.assertIs(by_row[4], by_row[5])
+        self.assertEqual(by_row[4]["merge"], "orthographe")
+        self.assertIsNot(by_row[6], by_row[7])
+        self.assertEqual(len(clients), 4)
 
-class Dates(unittest.TestCase):
-    def test_interpolated_between_known_dates_and_bounds(self):
-        points = [(0, 100), (0, 200), (0, 300), (0, 400), (1, 10)]
-        anchors = {1: dt.date(2022, 1, 1), 3: dt.date(2022, 3, 1)}
-        out = lp.estimate_dates(points, anchors, first_day=dt.date(2021, 1, 1), last_day=dt.date(2023, 12, 31))
-        self.assertEqual(out[0], (dt.date(2021, 1, 1), False))
-        self.assertEqual(out[1], (dt.date(2022, 1, 1), True))
-        self.assertEqual(out[2][0], dt.date(2022, 1, 31))  # halfway: 1 Jan + 30 of 59 days
-        self.assertEqual(out[4], (dt.date(2023, 12, 31), False))
-        self.assertEqual([d for d, _ in out], sorted(d for d, _ in out))
+
+class NameKeys(unittest.TestCase):
+    def test_same_person_whatever_the_writing(self):
+        self.assertEqual(lp.person_key("Aicha Chakroun"), lp.person_key("CHAKROUN aïcha"))
+        self.assertEqual(lp.person_key("Maryam Fakrach"), lp.person_key("Fagrach Maryam"))
+        self.assertEqual(lp.person_key("Chaimae Moussaid"), lp.person_key("Chaima Mousaid"))
+        self.assertEqual(lp.person_key("Ahmad El Fardi"), lp.person_key("Ahmed El Fardi"))
+        self.assertNotEqual(lp.person_key("Rachida Baskar"), lp.person_key("Malika Baskal"))
+
+    def test_a_first_name_alone_has_no_key(self):
+        self.assertIsNone(lp.person_key("Zahra"))
+        self.assertIsNone(lp.person_key("El Hbib"))  # « el » is not a word of the name
+
+
+def line(date, name, slip, phone=None, treatment="BL"):
+    """One Excel row: DATE, NOM, N° BON, TEL, OD, OG, ADD, TRAITEMENT, PRIX, AVANCE, RESTE."""
+    return (date, name, slip, phone, "-1", "-1", None, treatment, 300, 100, 200)
+
+
+class OnlyWhatIsInTheFile(unittest.TestCase):
+    def test_no_invented_date_nor_lens_type(self):
+        orders, _ = bi.parse_orders([
+            line(dt.datetime(2022, 3, 1), "Karim Hanin", 300),
+            line(None, "Karim Hanin", 301),
+            line(None, "Laila Ziani", 302, treatment="prog ar"),
+        ])
+        bi.assign_booklets(orders)
+        bi.group_clients(orders)
+        payloads = [bi.order_payload(o) for o in orders]
+        self.assertEqual(payloads[0]["created_at"], "2022-03-01T12:00:00+01:00")
+        self.assertIsNone(payloads[1]["created_at"])
+        self.assertNotIn("date_exact", payloads[1]["legacy"])
+        self.assertIsNone(payloads[0]["lens_type_code"])  # « BL » only: no « unifocal » added
+        self.assertEqual(payloads[2]["lens_type_code"], "progressive")
 
 
 DIOPTER = ("re_sph", "re_cyl", "re_add", "le_sph", "le_cyl", "le_add")
@@ -134,7 +183,9 @@ class RealFile(unittest.TestCase):
             self.assertGreater(p["slip"], 0)
             self.assertTrue(0 <= p["deposit"] <= p["total"])
             self.assertAlmostEqual(p["deposit"] + p["balance"], p["total"], places=2)
-            self.assertTrue(dt.date(2021, 1, 1) <= o["date"] <= dt.date(2023, 12, 31), o["row"])
+            self.assertEqual(p["created_at"] is None, o["date"] is None)
+            if o["date"]:
+                self.assertTrue(dt.date(2021, 1, 1) <= o["date"] <= dt.date(2023, 12, 31), o["row"])
             k = (p["booklet"], p["slip"])
             self.assertNotIn(k, keys)
             keys.add(k)

@@ -11,7 +11,6 @@ type Labeled = { label_fr: string; label_en: string };
 export interface LegacyInfo {
   row: number | null;
   carnet: string | null;
-  dateExact: boolean;
   restOrigin: number | "POYE" | null;
   raw: Record<string, string>;
   anomalies: string[];
@@ -24,7 +23,6 @@ function toLegacy(value: unknown): LegacyInfo | null {
   return {
     row: typeof v.row === "number" ? v.row : null,
     carnet: typeof v.carnet === "string" ? v.carnet : null,
-    dateExact: v.date_exact === true,
     restOrigin: typeof v.reste_origine === "number" || v.reste_origine === "POYE" ? (v.reste_origine as number | "POYE") : null,
     raw: Object.fromEntries(Object.entries(raw).filter(([, x]) => typeof x === "string" && x !== "")) as Record<string, string>,
     anomalies: Array.isArray(v.anomalies) ? v.anomalies.filter((x): x is string => typeof x === "string") : [],

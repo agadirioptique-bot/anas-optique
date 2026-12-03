@@ -52,7 +52,7 @@ export async function getClientFile(id: string) {
   const [client, stats, orders, threshold] = await Promise.all([
     db.from("clients").select("*").eq("id", id).maybeSingle(),
     db.rpc("client_order_stats", { p_client_id: id }),
-    db.from("order_overview").select("*").eq("client_id", id).order("created_at", { ascending: false }),
+    db.from("order_overview").select("*").eq("client_id", id).order("created_at", { ascending: false, nullsFirst: false }),
     db.from("app_settings").select("value").eq("key", "loyalty_threshold").maybeSingle(),
   ]);
   if (!client.data) return null;

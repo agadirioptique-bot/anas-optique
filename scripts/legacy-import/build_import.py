@@ -3,23 +3,27 @@
     python -I scripts/legacy-import/build_import.py <file.xlsx> <out_dir> --target prod|dev
 
 Writes, in <out_dir> (keep it out of git, e.g. _import/):
-  legacy_<target>_01.sql … : `select public.import_legacy_batch(<json>)`, ~500 orders each
-  legacy_<target>_99_finish.sql : `select public.finish_legacy_import()` (loyalty, history store put away)
-  legacy_<target>_00_check.sql : read-only counts to run before / after
-  rapport_import_<target>.xlsx : clients (merges, shared phones) and orders with anomalies
+  2_lot_01.sql … : `select public.import_legacy_batch(<json>)`, ~500 orders each; the last one also
+                   calls `finish_legacy_import()` (loyalty, history store put away)
+  0_verification.sql : read-only counts to run before / after
+  rapport_import_<target>.xlsx : clients, merges by name, orders with anomalies, skipped lines
 
 Every SQL file starts with a guard: --target prod stops on the DEV database (test stores TSA/TSB
-exist), --target dev stops anywhere else. --target dev also anonymises names and phones
-(patients' data never goes to DEV), keeping the same grouping.
+exist), --target dev stops anywhere else; both stop when the migration legacy_unknown_dates is
+missing (the database would refuse the undated lines). --target dev also anonymises names and
+phones (patients' data never goes to DEV), keeping the same grouping.
 
-Rules (decided with the optician, 2026-11-17):
+Rules (decided with the optician 2026-11-17, revised 2026-12-03: "only what is in the file"):
   * one history store "Historique" (HIS); carnet A -> booklet '', carnet B -> 'B',
     a slip number seen twice in a carnet -> booklet 'D' ('E'…) for the next ones;
+  * dates: the DATE column only; a line without a date is imported without a date;
+  * lens type only when the sheet says it (PROG, DF), never « unifocal » by default;
   * same phone + same person (case, spacing, word order, small typos ignored) = same client;
     different people on one phone = separate clients with the same phone;
-  * no phone: merged only when the full name (2 words or more) is identical;
-  * status delivered; RESTE not marked POYE is considered paid (original kept in legacy);
-  * missing dates estimated on the slip number between the dates written in the sheet.
+  * same last name + first name (2 real words or more) = same client whatever the writing
+    (case, accents, word order, spelling) and whatever the phone; a first name alone is never
+    merged by name; the merges are listed in the report for the optician to check;
+  * status delivered; RESTE not marked POYE is considered paid (original kept in legacy).
 """
 from __future__ import annotations
 
@@ -37,15 +41,22 @@ import legacy_parse as lp  # noqa: E402
 
 BATCH = 500
 STORE = {"name": "Historique", "prefix": "HIS"}
+MIGRATION = "20261203170040"  # legacy_unknown_dates: undated history lines allowed
+NEEDS_MIGRATION = (
+    f"if not exists (select 1 from supabase_migrations.schema_migrations where version = '{MIGRATION}') then "
+    "raise exception 'STOP : lancez d''abord le fichier 1_migration_et_vidage.sql. Rien n''a été importé.'; end if; "
+)
 GUARD = {
     "prod": (
         "do $$ begin if exists (select 1 from public.stores where prefix in ('TSA', 'TSB')) then "
-        "raise exception 'STOP : fichier PROD, mais cette base est DEV. Rien n''a été modifié.'; end if; end $$;"
+        "raise exception 'STOP : fichier PROD, mais cette base est DEV. Rien n''a été modifié.'; end if; "
+        + NEEDS_MIGRATION + "end $$;"
     ),
     "dev": (
         "do $$ begin if not (exists (select 1 from public.stores where prefix = 'TSA') "
         "and exists (select 1 from public.stores where prefix = 'TSB')) then "
-        "raise exception 'STOP : fichier DEV (données anonymisées), mais cette base n''est pas DEV. Rien n''a été modifié.'; end if; end $$;"
+        "raise exception 'STOP : fichier DEV (données anonymisées), mais cette base n''est pas DEV. Rien n''a été modifié.'; end if; "
+        + NEEDS_MIGRATION + "end $$;"
     ),
 }
 
@@ -102,8 +113,6 @@ def parse_orders(raw_rows):
         for eye_raw, label in ((od, "OD"), (og, "OG")):
             if lp.s(eye_raw).upper().startswith(("VN", "VERRE")):
                 details.append(f"Verre neutre {label}")
-        if lens_type is None:
-            lens_type = "single_vision"
         prix, pp = lp.money(prix_v)
         av, pa = lp.money(av_v)
         rest, pr = lp.money(re_v)
@@ -122,7 +131,9 @@ def parse_orders(raw_rows):
         rsph, rcyl, raxis = lp.db_safe_eye(re_sph, re_cyl, re_axis)
         lsph, lcyl, laxis = lp.db_safe_eye(le_sph, le_cyl, le_axis)
         orders.append({
-            "row": xl_row, "carnet": booklet, "slip": slip, "date": date_v.date() if isinstance(date_v, dt.datetime) else None,
+            "row": xl_row, "carnet": booklet, "slip": slip,
+            # Only the date written in the sheet; no date = no date (2026-12-03).
+            "date": date_v.date() if isinstance(date_v, dt.datetime) else None,
             "name": name, "phone": phone,
             "re_sph": rsph, "re_cyl": rcyl, "re_axis": raxis,
             "le_sph": lsph, "le_cyl": lcyl, "le_axis": laxis,
@@ -149,101 +160,150 @@ def assign_booklets(orders):
             o["problems"].append(f"N° bon {o['slip']} déjà utilisé dans le carnet {o['carnet']} → livret {o['booklet']}")
 
 
-FIRST_DAY = dt.date(2021, 1, 1)   # the file covers 2021-2023 (SPEC §12)
-LAST_DAY = dt.date(2023, 12, 31)
+def written_key(name: str) -> str | None:
+    """Same words, written the same way (case, accents, punctuation, word order ignored)."""
+    words = lp.ascii_words(name)
+    return " ".join(sorted(words)) if len(words) >= 2 else None
 
 
-def assign_dates(orders):
-    order_of = {"A": 0, "B": 1}
-    anchors = {i: o["date"] for i, o in enumerate(orders) if o["date"]}
-    est = lp.estimate_dates([(order_of[o["carnet"]], o["slip"]) for o in orders], anchors,
-                            first_day=FIRST_DAY, last_day=LAST_DAY)
-    for o, (d, exact) in zip(orders, est):
-        o["date"], o["date_exact"] = d, exact
+def national(phone: str) -> str:
+    """+212612345678 -> 06 12 34 56 78."""
+    d = "0" + phone[4:]
+    return " ".join([d[:2], d[2:4], d[4:6], d[6:8], d[8:]])
+
+
+def slip_label(o) -> str:
+    return f"{o['booklet'] + '-' if o['booklet'] else ''}{o['slip']}"
 
 
 def group_clients(orders):
-    """Returns clients [{key, full_name, phone, orders: [...], variants}] and sets o['client']."""
-    clusters = []  # each: {"phone", "names": [], "orders": []}
+    """Returns clients and sets o['client'].
+    1. one phone: same person (lp.same_person) = one group; an unnamed slip joins the only group of its phone;
+    2. groups sharing a name key are merged, whatever their phones: same words (written_key) or same
+       last name + first name in another spelling (lp.person_key);
+    3. the rest stays alone (first name alone without phone, no name)."""
+    groups = []
     by_phone = collections.defaultdict(list)
-    no_phone_named = {}
     for o in orders:
+        target = None
         if o["phone"]:
-            groups = by_phone[o["phone"]]
-            target = None
+            phone_groups = by_phone[o["phone"]]
             if o["name"]:
                 # a group with no name yet (unnamed slip first) is taken by the first named one
-                target = next((g for g in groups if not g["names"] or any(lp.same_person(n, o["name"]) for n in g["names"])), None)
-            elif len(groups) == 1:
-                target = groups[0]
+                target = next((g for g in phone_groups if not g["names"] or any(lp.same_person(n, o["name"]) for n in g["names"])), None)
+            elif len(phone_groups) == 1:
+                target = phone_groups[0]
             if target is None:
-                target = {"phone": o["phone"], "names": [], "orders": []}
+                target = {"names": [], "orders": []}
+                phone_groups.append(target)
                 groups.append(target)
-                clusters.append(target)
-            if o["name"]:
-                target["names"].append(o["name"])
-            target["orders"].append(o)
-        elif o["name"] and len(o["name"].split()) >= 2:
-            k = lp.name_key(o["name"])
-            if k not in no_phone_named:
-                no_phone_named[k] = {"phone": None, "names": [], "orders": []}
-                clusters.append(no_phone_named[k])
-            no_phone_named[k]["names"].append(o["name"])
-            no_phone_named[k]["orders"].append(o)
         else:
-            clusters.append({"phone": None, "names": [o["name"]] if o["name"] else [], "orders": [o]})
-    # Unnamed orders that joined a phone group before any name: still fine (names may come later).
+            target = {"names": [], "orders": []}
+            groups.append(target)
+        if o["name"]:
+            target["names"].append(o["name"])
+        target["orders"].append(o)
+
+    parent = list(range(len(groups)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner = {}
+    for i, g in enumerate(groups):
+        for n in g["names"]:
+            for k in (("w", written_key(n)), ("p", lp.person_key(n))):
+                if k[1] is None:
+                    continue
+                if k in owner:
+                    parent[find(i)] = find(owner[k])
+                else:
+                    owner[k] = i
+    merged = collections.defaultdict(list)
+    for i, g in enumerate(groups):
+        merged[find(i)].append(g)
+
+    clusters = []
+    for gs in merged.values():
+        c_orders = sorted((o for g in gs for o in g["orders"]), key=lambda o: o["row"])
+        names = [n for g in gs for n in g["names"]]
+        clusters.append({"orders": c_orders, "names": names, "by_name": len(gs) > 1})
+
     clients = []
     for i, c in enumerate(sorted(clusters, key=lambda c: c["orders"][0]["row"]), start=1):
         counts = collections.Counter(c["names"])
-        best = max(counts, key=lambda n: (counts[n], len(n.split()), len(n))) if counts else ""
+        # a full name (2 words or more) before a first name alone, then the most written one
+        best = max(counts, key=lambda n: (len(n.split()) >= 2, counts[n], len(n.split()), len(n))) if counts else ""
         first = c["orders"][0]
-        full_name = best or f"Sans nom (bon {first['slip']})"
-        slips = ", ".join(f"{o['booklet'] + '-' if o['booklet'] else ''}{o['slip']}" for o in c["orders"])
+        full_name = best or f"Sans nom (bon {slip_label(first)})"
+        phones = collections.Counter(o["phone"] for o in c["orders"] if o["phone"])
+        first_row = {}
+        for o in c["orders"]:
+            if o["phone"]:
+                first_row.setdefault(o["phone"], o["row"])
+        phone = max(phones, key=lambda p: (phones[p], -first_row[p])) if phones else None
+        other_phones = sorted((p for p in phones if p != phone), key=lambda p: first_row[p])
         variants = sorted(set(c["names"]) - {best})
         bad_phones = sorted({o["raw"]["tel"] for o in c["orders"] if o["raw"]["tel"] and not o["phone"]})
-        notes = f"Importé du fichier Excel · bons {slips}"
+        notes = []
         if variants:
-            notes += " · Autres écritures : " + ", ".join(variants)
+            notes.append("Autres écritures : " + ", ".join(variants))
+        if other_phones:
+            notes.append("Autres téléphones : " + ", ".join(national(p) for p in other_phones))
         if bad_phones:
-            notes += " · Téléphone d'origine illisible : " + ", ".join(bad_phones)
-        client = {"key": f"C{i:05d}", "full_name": full_name, "phone": c["phone"], "variants": variants,
-                  "notes": notes[:500], "orders": c["orders"]}
+            notes.append("Téléphone d'origine illisible : " + ", ".join(bad_phones))
+        written = {written_key(n) for n in c["names"]} - {None}
+        client = {
+            "key": f"C{i:05d}", "full_name": full_name, "phone": phone, "other_phones": other_phones,
+            "variants": variants, "notes": " · ".join(notes)[:500] or None, "orders": c["orders"],
+            "merge": ("orthographe" if len(written) > 1 else "même écriture") if c["by_name"] else "",
+        }
         for o in c["orders"]:
             o["client"] = client
         clients.append(client)
     # shared phones: report only
-    phones = collections.Counter(c["phone"] for c in clients if c["phone"])
+    shared = collections.Counter(c["phone"] for c in clients if c["phone"])
     for c in clients:
-        c["shared_phone"] = bool(c["phone"] and phones[c["phone"]] > 1)
+        c["shared_phone"] = bool(c["phone"] and shared[c["phone"]] > 1)
     return clients
 
 
 def anonymise(clients):
     fake = {}
     for c in clients:
-        if c["phone"] and c["phone"] not in fake:
-            fake[c["phone"]] = f"+2126{len(fake) + 10000000:08d}"
+        for p in [c["phone"], *c["other_phones"]]:
+            if p and p not in fake:
+                fake[p] = f"+2126{len(fake) + 10000000:08d}"
     for i, c in enumerate(clients, start=1):
         c["full_name"] = f"Client {i:04d}"
         c["phone"] = fake.get(c["phone"])
+        c["other_phones"] = [fake[p] for p in c["other_phones"]]
         c["notes"] = "Import historique (données anonymisées pour DEV)"
         c["variants"] = []
         for o in c["orders"]:
             o["raw"] = {k: v for k, v in o["raw"].items() if k not in ("nom", "tel")}
 
 
+def created_at(o) -> str | None:
+    """The sheet gives a day, never a time: noon in Casablanca (+01:00 in 2021–2023), shown as a date only."""
+    if o["date"] is None:
+        return None
+    return dt.datetime.combine(o["date"], dt.time(12, 0), tzinfo=dt.timezone(dt.timedelta(hours=1))).isoformat()
+
+
 def order_payload(o):
-    when = dt.datetime.combine(o["date"], dt.time(12, 0), tzinfo=dt.timezone(dt.timedelta(hours=1)))
     return {
         "key": f"R{o['row']}", "client_key": o["client"]["key"], "booklet": o["booklet"], "slip": o["slip"],
-        "created_at": when.isoformat(),
+        "created_at": created_at(o),
         "re_sph": o["re_sph"], "re_cyl": o["re_cyl"], "re_axis": o["re_axis"], "re_add": o["re_add"],
         "le_sph": o["le_sph"], "le_cyl": o["le_cyl"], "le_axis": o["le_axis"], "le_add": o["le_add"],
         "lens_type_code": o["lens_type"], "treatment_codes": o["treatments"], "lens_details": "; ".join(o["details"]),
         "total": o["total"], "deposit": o["deposit"], "balance": o["balance"],
         "legacy": {
-            "row": o["row"], "carnet": o["carnet"], "date_exact": o["date_exact"],
+            "row": o["row"], "carnet": o["carnet"],
             "reste_origine": o["reste_origine"], "raw": o["raw"], "anomalies": o["problems"],
         },
     }
@@ -257,62 +317,73 @@ def client_payload(c):
 def write_sql(out_dir, target, orders, clients):
     paths = []
     guard = GUARD[target]
-    for b, start in enumerate(range(0, len(orders), BATCH), start=1):
+    by_key = {c["key"]: c for c in clients}
+    starts = list(range(0, len(orders), BATCH))
+    for b, start in enumerate(starts, start=1):
         chunk = orders[start:start + BATCH]
         keys = []
         for o in chunk:
             if o["client"]["key"] not in keys:
                 keys.append(o["client"]["key"])
-        by_key = {c["key"]: c for c in clients}
         payload = {"store": STORE, "clients": [client_payload(by_key[k]) for k in keys],
                    "orders": [order_payload(o) for o in chunk]}
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         assert "$json$" not in body
-        path = os.path.join(out_dir, f"legacy_{target}_{b:02d}.sql")
+        last = b == len(starts)
+        path = os.path.join(out_dir, f"2_lot_{b:02d}.sql")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(f"-- Import historique {target.upper()} · lot {b} · commandes {start + 1}-{start + len(chunk)} / {len(orders)}\n")
+            f.write(f"-- OPTICOR · {target.upper()} · Import historique · lot {b} / {len(starts)} · "
+                    f"commandes {start + 1}-{start + len(chunk)} / {len(orders)}\n")
+            if last:
+                f.write("-- Dernier lot : termine aussi l'import (clients fidèles, succursale « Historique » désactivée).\n")
             f.write(guard + "\n")
             f.write(f"select public.import_legacy_batch($json${body}$json$::jsonb);\n")
+            if last:
+                f.write(f"select public.finish_legacy_import('{STORE['prefix']}');\n")
         paths.append(path)
-    finish = os.path.join(out_dir, f"legacy_{target}_99_finish.sql")
-    with open(finish, "w", encoding="utf-8") as f:
-        f.write(f"-- Import historique {target.upper()} · fin (fidélité, succursale Historique désactivée)\n")
-        f.write(guard + "\n")
-        f.write(f"select public.finish_legacy_import('{STORE['prefix']}');\n")
-    check = os.path.join(out_dir, f"legacy_{target}_00_check.sql")
+    check = os.path.join(out_dir, "0_verification.sql")
+    total = round(sum(o["total"] for o in orders), 2)
     with open(check, "w", encoding="utf-8") as f:
-        f.write("-- Lecture seule : à lancer avant et après l'import.\n")
+        f.write("-- OPTICOR · Lecture seule : à lancer après l'import. Chaque colonne « … » doit égaler sa colonne « …_attendu ».\n")
         f.write(
             "select\n"
-            "  (select count(*) from public.clients) as clients,\n"
-            "  (select count(*) from public.clients where legacy_key is not null) as clients_importes,\n"
-            "  (select count(*) from public.clients where phone_e164 is null) as clients_sans_tel,\n"
-            "  (select count(*) from public.orders where source = 'legacy') as commandes_historique,\n"
-            f"  {len(orders)} as commandes_attendues,\n"
-            f"  {len(clients)} as clients_attendus,\n"
+            "  (select count(*) from public.orders where source = 'legacy') as commandes,\n"
+            f"  {len(orders)} as commandes_attendu,\n"
+            "  (select count(*) from public.orders where source = 'legacy' and created_at is null) as commandes_sans_date,\n"
+            f"  {sum(1 for o in orders if o['date'] is None)} as commandes_sans_date_attendu,\n"
+            "  (select count(*) from public.clients where legacy_key is not null) as clients,\n"
+            f"  {len(clients)} as clients_attendu,\n"
             "  (select coalesce(sum(total), 0) from public.orders where source = 'legacy') as total_dh,\n"
-            f"  {round(sum(o['total'] for o in orders), 2)} as total_attendu_dh,\n"
+            f"  {total} as total_dh_attendu,\n"
+            "  (select coalesce(sum(p.amount), 0) from public.payments p join public.orders o on o.id = p.order_id where o.source = 'legacy') as encaisse_dh,\n"
+            f"  {total} as encaisse_dh_attendu,\n"
+            "  (select count(*) from public.clients where phone_e164 is null) as clients_sans_tel,\n"
             "  (select count(*) from public.clients where is_loyal) as clients_fideles,\n"
             "  (select is_active from public.stores where prefix = 'HIS') as succursale_his_active;\n"
         )
-    return paths + [finish, check]
+    return paths + [check]
 
 
 def write_report(out_dir, target, orders, clients, skipped):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Clients"
-    ws.append(["Clé", "Nom", "Téléphone", "Nb commandes", "Bons", "Autres écritures", "Téléphone partagé"])
+    ws.append(["Clé", "Nom", "Téléphone", "Autres téléphones", "Nb commandes", "Bons", "Autres écritures", "Fusion par nom", "Téléphone partagé"])
     for c in clients:
-        ws.append([c["key"], c["full_name"], c["phone"], len(c["orders"]),
-                   ", ".join(f"{o['booklet'] + '-' if o['booklet'] else ''}{o['slip']}" for o in c["orders"]),
-                   ", ".join(c["variants"]), "OUI" if c["shared_phone"] else ""])
+        ws.append([c["key"], c["full_name"], c["phone"], ", ".join(c["other_phones"]), len(c["orders"]),
+                   ", ".join(slip_label(o) for o in c["orders"]), ", ".join(c["variants"]), c["merge"],
+                   "OUI" if c["shared_phone"] else ""])
+    wm = wb.create_sheet("Fusions par nom")
+    wm.append(["Clé", "Nom gardé", "Écritures dans l'Excel", "Téléphones", "Nb commandes", "Bons", "Type"])
+    for c in sorted((c for c in clients if c["merge"]), key=lambda c: (c["merge"] != "orthographe", c["full_name"])):
+        wm.append([c["key"], c["full_name"], ", ".join(sorted({o["name"] for o in c["orders"] if o["name"]})),
+                   ", ".join(p for p in [c["phone"], *c["other_phones"]] if p), len(c["orders"]),
+                   ", ".join(slip_label(o) for o in c["orders"]), c["merge"]])
     ws2 = wb.create_sheet("Commandes à vérifier")
-    ws2.append(["Ligne Excel", "N° (HIS-…)", "Client", "Date", "Date exacte", "Anomalies"])
+    ws2.append(["Ligne Excel", "N° (HIS-…)", "Client", "Date", "Anomalies"])
     for o in orders:
         if o["problems"]:
-            ws2.append([o["row"], f"{o['booklet'] + '-' if o['booklet'] else ''}{o['slip']}", o["client"]["full_name"],
-                        o["date"], "oui" if o["date_exact"] else "estimée", "; ".join(o["problems"])])
+            ws2.append([o["row"], slip_label(o), o["client"]["full_name"], o["date"] or "inconnue", "; ".join(o["problems"])])
     ws3 = wb.create_sheet("Lignes ignorées")
     ws3.append(["Ligne Excel", "Raison", "Valeurs"])
     for sk in skipped:
@@ -325,7 +396,6 @@ def write_report(out_dir, target, orders, clients, skipped):
 def build(xlsx, target):
     orders, skipped = parse_orders(read_rows(xlsx))
     assign_booklets(orders)
-    assign_dates(orders)
     clients = group_clients(orders)
     if target == "dev":
         anonymise(clients)
@@ -343,11 +413,15 @@ def main():
     orders, clients, skipped = build(a.xlsx, a.target)
     files = write_sql(a.out_dir, a.target, orders, clients)
     report = write_report(a.out_dir, a.target, orders, clients, skipped)
-    dates = [o["date"] for o in orders]
+    dated = [o["date"] for o in orders if o["date"]]
+    merges = collections.Counter(c["merge"] for c in clients if c["merge"])
     print(f"commandes: {len(orders)} · clients: {len(clients)} "
           f"(sans téléphone: {sum(1 for c in clients if not c['phone'])}, "
-          f"téléphone partagé: {sum(1 for c in clients if c['shared_phone'])}) · lignes ignorées: {len(skipped)}")
-    print(f"dates: {min(dates)} → {max(dates)} · exactes: {sum(1 for o in orders if o['date_exact'])}")
+          f"téléphone partagé: {sum(1 for c in clients if c['shared_phone'])}, "
+          f"fusions par nom: {merges['même écriture']} même écriture + {merges['orthographe']} orthographe) · "
+          f"lignes ignorées: {len(skipped)}")
+    print(f"dates: {len(dated)} datées ({min(dated)} → {max(dated)}), {len(orders) - len(dated)} sans date")
+    print(f"type de verre: {sum(1 for o in orders if o['lens_type'])} précisé, {sum(1 for o in orders if not o['lens_type'])} vide")
     print(f"total: {round(sum(o['total'] for o in orders), 2)} DH · commandes avec anomalies: {sum(1 for o in orders if o['problems'])}")
     for f in files + [report]:
         print("  ", f)

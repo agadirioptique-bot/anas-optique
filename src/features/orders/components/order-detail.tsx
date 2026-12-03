@@ -98,9 +98,9 @@ function PhotoCard({ data }: { data: OrderDetailData }) {
  */
 function paidAtDelivery({ events, payments }: Pick<OrderDetailData, "events" | "payments">): number {
   const delivered = events.findLast((e) => e.to === "delivered");
-  if (!delivered) return 0;
+  if (!delivered?.at) return 0;
   const at = new Date(delivered.at).getTime();
-  return Math.round(payments.filter((p) => new Date(p.at).getTime() >= at).reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
+  return Math.round(payments.filter((p) => p.at && new Date(p.at).getTime() >= at).reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
 }
 
 function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: boolean }) {
@@ -115,6 +115,8 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
   const whatsapp = row.status === "in_store" ? readyHref(row) : null;
   // Imported history (SPEC §12): read only, no action at all.
   const legacy = order.legacy;
+  // The Excel sheet has a day at most, never a time; many lines have no date at all (« Date inconnue »).
+  const when = (at: string | null) => (legacy ? f.date(at) : f.dateTime(at));
   const active = !legacy && row.status !== "cancelled" && row.status !== "delivered";
   const canCollect = !legacy && row.status !== "cancelled" && row.balance > 0;
   // A secretary tells the optician about a confirmed, arrived or delivered order (SPEC §8); never on imported history.
@@ -142,7 +144,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
     })),
     ...data.discounts.map((d) => ({ at: d.at, by: d.by, text: t("detail.historyDiscount", { source: d.source, amount: f.money(d.amount) }) })),
     { at: row.createdAt, by: order.createdBy, text: t("detail.historyCreated") },
-  ].sort((a, b) => b.at.localeCompare(a.at));
+  ].sort((a, b) => (a.at === b.at ? 0 : a.at === null ? 1 : b.at === null ? -1 : b.at.localeCompare(a.at)));
 
   return (
     <>
@@ -151,7 +153,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
         title={t("detail.title", { number: row.displayNumber })}
         description={
           <>
-            {row.storeName} · {t("detail.createdBy", { date: f.dateTime(row.createdAt), user: order.createdBy ?? "—" })}
+            {row.storeName} · {t("detail.createdBy", { date: when(row.createdAt), user: order.createdBy ?? "—" })}
           </>
         }
         actions={
@@ -230,7 +232,6 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
             <p className="font-medium">{t("detail.legacyTitle")}</p>
             <p className="text-muted-foreground">
               {t("detail.legacyBody", { row: legacy.row ?? "—", carnet: legacy.carnet ?? "—" })}
-              {!legacy.dateExact && ` ${t("detail.legacyDateEstimated")}`}
             </p>
           </div>
         </div>
@@ -246,7 +247,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
 
       <Card className="mb-6">
         <CardContent>
-          <StatusTimeline status={row.status} events={data.events} />
+          <StatusTimeline status={row.status} events={data.events} dateOnly={!!legacy} />
         </CardContent>
       </Card>
 
@@ -337,7 +338,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
                           {t(`detail.paymentKinds.${p.kind}`)} · {p.method ? localized(p.method, locale) : "—"}
                         </p>
                         <p className="num text-xs text-muted-foreground">
-                          {f.dateTime(p.at)}
+                          {when(p.at)}
                           {p.by && ` · ${p.by}`}
                         </p>
                       </div>
@@ -403,7 +404,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
                     <span>
                       <span className="font-medium">{h.text}</span>
                       <span className="num block text-xs text-muted-foreground">
-                        {f.dateTime(h.at)}
+                        {when(h.at)}
                         {h.by && ` · ${h.by}`}
                       </span>
                     </span>

@@ -35,16 +35,31 @@ describe.skipIf(!hasDbEnv)("history import and shared phones", () => {
           treatment_codes: ["anti_reflective"],
           lens_details: "",
           total: 500, deposit: 200, balance: 300,
-          legacy: { row: 1, carnet: "A", date_exact: true, reste_origine: 300, raw: { od: "-1.25(-0.5 a 90)" }, anomalies: [] },
+          legacy: { row: 1, carnet: "A", reste_origine: 300, raw: { od: "-1.25(-0.5 a 90)" }, anomalies: [] },
+        },
+        {
+          // Most lines of the sheet have no date: imported without one (SPEC §12, 2026-12-03).
+          key: key("o2"),
+          client_key: key("c2"),
+          booklet: "",
+          slip: f.nextSlip(),
+          created_at: null,
+          re_sph: -2, re_cyl: null, re_axis: null, re_add: null,
+          le_sph: -2, le_cyl: null, le_axis: null, le_add: null,
+          lens_type_code: null,
+          treatment_codes: [],
+          lens_details: "",
+          total: 300, deposit: 100, balance: 200,
+          legacy: { row: 2, carnet: "A", reste_origine: 200, raw: { od: "-2", og: "-2" }, anomalies: [] },
         },
       ],
     };
     const first = await f.service.rpc("import_legacy_batch", { p: payload as Json });
     if (first.error) throw first.error;
-    expect(first.data).toMatchObject({ clients_created: 2, orders_created: 1, orders_skipped: 0 });
+    expect(first.data).toMatchObject({ clients_created: 2, orders_created: 2, orders_skipped: 0 });
     // Running the same batch again changes nothing.
     const again = await f.service.rpc("import_legacy_batch", { p: payload as Json });
-    expect(again.data).toMatchObject({ clients_created: 0, clients_matched: 2, orders_created: 0, orders_skipped: 1 });
+    expect(again.data).toMatchObject({ clients_created: 0, clients_matched: 2, orders_created: 0, orders_skipped: 2 });
     const { data } = await f.service.from("orders").select("id").eq("legacy->>key", key("o1")).single();
     orderId = data!.id;
   });
@@ -60,6 +75,15 @@ describe.skipIf(!hasDbEnv)("history import and shared phones", () => {
     expect(o!.display_number).toMatch(/^TSH-\d+$/);
     const { count } = await f.admin.from("stock_movements").select("id", { count: "exact", head: true }).eq("ref_id", orderId);
     expect(count).toBe(0);
+  });
+
+  it("a line without a date stays without a date: order, payments and history (SPEC §12)", async () => {
+    const { data: o } = await f.service.from("orders").select("id, created_at, delivered_at, status, lens_type_id").eq("legacy->>key", key("o2")).single();
+    expect(o).toMatchObject({ created_at: null, delivered_at: null, status: "delivered", lens_type_id: null });
+    const { data: pays } = await f.service.from("payments").select("amount, received_at").eq("order_id", o!.id);
+    expect(pays?.map((p) => [p.amount, p.received_at]).sort()).toEqual([[100, null], [200, null]]);
+    const { data: hist } = await f.service.from("order_status_history").select("to_status, changed_at").eq("order_id", o!.id);
+    expect(hist).toEqual([{ to_status: "delivered", changed_at: null }]);
   });
 
   it("secretaries of any store read the history (prescription, payments, store name)", async () => {

@@ -127,7 +127,7 @@ export function OrdersPage({
         </Link>
       ),
     },
-    { id: "date", header: t("orders.columns.date"), sortValue: (r) => r.createdAt, cell: (r) => <span className="num whitespace-nowrap text-muted-foreground">{f.date(r.createdAt)}</span> },
+    { id: "date", header: t("orders.columns.date"), sortValue: (r) => r.createdAt ?? "", cell: (r) => <span className="num whitespace-nowrap text-muted-foreground">{f.date(r.createdAt)}</span> },
     {
       id: "client",
       header: t("orders.columns.client"),

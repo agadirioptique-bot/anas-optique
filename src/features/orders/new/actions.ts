@@ -39,7 +39,7 @@ export async function getClientForOrder(id: unknown): Promise<ClientForOrder | n
   return loadClientForOrder(parsed.data);
 }
 
-export type SlipCheck = { taken: false } | { taken: true; orderId: string; display: string; client: string; date: string };
+export type SlipCheck = { taken: false } | { taken: true; orderId: string; display: string; client: string; date: string | null };
 
 /** "This slip number is already used in this store" before confirming (create_order checks again). */
 export async function checkSlip(input: unknown): Promise<SlipCheck> {
@@ -53,7 +53,7 @@ export async function checkSlip(input: unknown): Promise<SlipCheck> {
     .eq("booklet", booklet)
     .eq("slip_number", slipNumber)
     .maybeSingle();
-  return data ? { taken: true, orderId: data.id!, display: data.display_number!, client: data.client_name!, date: data.created_at! } : { taken: false };
+  return data ? { taken: true, orderId: data.id!, display: data.display_number!, client: data.client_name!, date: data.created_at ?? null } : { taken: false };
 }
 
 export type CreateOrderResult =

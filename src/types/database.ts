@@ -581,7 +581,7 @@ export type Database = {
       }
       order_status_history: {
         Row: {
-          changed_at: string
+          changed_at: string | null
           changed_by: string | null
           from_status: Database["public"]["Enums"]["order_status"] | null
           id: string
@@ -589,7 +589,7 @@ export type Database = {
           to_status: Database["public"]["Enums"]["order_status"]
         }
         Insert: {
-          changed_at?: string
+          changed_at?: string | null
           changed_by?: string | null
           from_status?: Database["public"]["Enums"]["order_status"] | null
           id?: string
@@ -597,7 +597,7 @@ export type Database = {
           to_status: Database["public"]["Enums"]["order_status"]
         }
         Update: {
-          changed_at?: string
+          changed_at?: string | null
           changed_by?: string | null
           from_status?: Database["public"]["Enums"]["order_status"] | null
           id?: string
@@ -709,7 +709,7 @@ export type Database = {
           cancelled_by: string | null
           client_id: string
           client_own_frame: boolean
-          created_at: string
+          created_at: string | null
           created_by: string | null
           custom_values: Json
           delivered_at: string | null
@@ -751,7 +751,7 @@ export type Database = {
           cancelled_by?: string | null
           client_id: string
           client_own_frame?: boolean
-          created_at?: string
+          created_at?: string | null
           created_by?: string | null
           custom_values?: Json
           delivered_at?: string | null
@@ -793,7 +793,7 @@ export type Database = {
           cancelled_by?: string | null
           client_id?: string
           client_own_frame?: boolean
-          created_at?: string
+          created_at?: string | null
           created_by?: string | null
           custom_values?: Json
           delivered_at?: string | null
@@ -921,7 +921,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["payment_kind"]
           method_id: string
           order_id: string
-          received_at: string
+          received_at: string | null
           received_by: string | null
         }
         Insert: {
@@ -930,7 +930,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["payment_kind"]
           method_id: string
           order_id: string
-          received_at?: string
+          received_at?: string | null
           received_by?: string | null
         }
         Update: {
@@ -939,7 +939,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["payment_kind"]
           method_id?: string
           order_id?: string
-          received_at?: string
+          received_at?: string | null
           received_by?: string | null
         }
         Relationships: [
