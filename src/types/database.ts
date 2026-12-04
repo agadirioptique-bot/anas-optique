@@ -1079,6 +1079,7 @@ export type Database = {
           full_name: string
           id: string
           is_active: boolean
+          is_system: boolean
           locale: Database["public"]["Enums"]["app_locale"]
           role: Database["public"]["Enums"]["app_role"]
           store_id: string | null
@@ -1090,6 +1091,7 @@ export type Database = {
           full_name: string
           id: string
           is_active?: boolean
+          is_system?: boolean
           locale?: Database["public"]["Enums"]["app_locale"]
           role?: Database["public"]["Enums"]["app_role"]
           store_id?: string | null
@@ -1101,6 +1103,7 @@ export type Database = {
           full_name?: string
           id?: string
           is_active?: boolean
+          is_system?: boolean
           locale?: Database["public"]["Enums"]["app_locale"]
           role?: Database["public"]["Enums"]["app_role"]
           store_id?: string | null
