@@ -49,7 +49,10 @@ export async function getOrderDetail(id: string) {
       .from("settings_list_items")
       .select("id, label_fr, label_en")
       .in("id", [o.lens_type_id, o.vision_type_id, o.cancel_reason_id].filter((x): x is string => !!x)),
-    db.from("clients").select("id, full_name, phone_e164, has_whatsapp, is_loyal, notes").eq("id", o.client_id).maybeSingle(),
+    // A « Monture seule » sale has no client.
+    o.client_id
+      ? db.from("clients").select("id, full_name, phone_e164, has_whatsapp, is_loyal, notes").eq("id", o.client_id).maybeSingle()
+      : Promise.resolve({ data: null }),
     // Who gave a discount and when (from the audit log, discount lines only — SPEC §8).
     db.rpc("order_discount_events", { p_order_id: id }),
   ]);
@@ -91,6 +94,8 @@ export async function getOrderDetail(id: string) {
       createdBy: o.created_by ? (name.get(o.created_by) ?? null) : null,
       photoPath: o.prescription_photo_path,
       legacy: o.source === "legacy" ? toLegacy(o.legacy) : null,
+      /** « Monture seule »: no client, no prescription, delivered when sold (SPEC §8). */
+      frameSale: o.kind === "frame_sale",
     },
     photoUrl: photo && "data" in photo ? (photo.data?.signedUrl ?? null) : null,
     items: (items.data ?? []).map((i) => ({

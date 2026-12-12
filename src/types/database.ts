@@ -707,7 +707,7 @@ export type Database = {
           cancel_reason_id: string | null
           cancelled_at: string | null
           cancelled_by: string | null
-          client_id: string
+          client_id: string | null
           client_own_frame: boolean
           created_at: string | null
           created_by: string | null
@@ -721,6 +721,7 @@ export type Database = {
           fitting_height: number | null
           frame_revenue: number
           id: string
+          kind: Database["public"]["Enums"]["order_kind"]
           le_add: number | null
           le_axis: number | null
           le_cyl: number | null
@@ -749,7 +750,7 @@ export type Database = {
           cancel_reason_id?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
-          client_id: string
+          client_id?: string | null
           client_own_frame?: boolean
           created_at?: string | null
           created_by?: string | null
@@ -763,6 +764,7 @@ export type Database = {
           fitting_height?: number | null
           frame_revenue?: number
           id?: string
+          kind?: Database["public"]["Enums"]["order_kind"]
           le_add?: number | null
           le_axis?: number | null
           le_cyl?: number | null
@@ -791,7 +793,7 @@ export type Database = {
           cancel_reason_id?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
-          client_id?: string
+          client_id?: string | null
           client_own_frame?: boolean
           created_at?: string | null
           created_by?: string | null
@@ -805,6 +807,7 @@ export type Database = {
           fitting_height?: number | null
           frame_revenue?: number
           id?: string
+          kind?: Database["public"]["Enums"]["order_kind"]
           le_add?: number | null
           le_axis?: number | null
           le_cyl?: number | null
@@ -1079,6 +1082,7 @@ export type Database = {
           full_name: string
           id: string
           is_active: boolean
+          is_system: boolean
           locale: Database["public"]["Enums"]["app_locale"]
           role: Database["public"]["Enums"]["app_role"]
           store_id: string | null
@@ -1090,6 +1094,7 @@ export type Database = {
           full_name: string
           id: string
           is_active?: boolean
+          is_system?: boolean
           locale?: Database["public"]["Enums"]["app_locale"]
           role?: Database["public"]["Enums"]["app_role"]
           store_id?: string | null
@@ -1101,6 +1106,7 @@ export type Database = {
           full_name?: string
           id?: string
           is_active?: boolean
+          is_system?: boolean
           locale?: Database["public"]["Enums"]["app_locale"]
           role?: Database["public"]["Enums"]["app_role"]
           store_id?: string | null
@@ -2005,6 +2011,7 @@ export type Database = {
           display_number: string | null
           frame_name: string | null
           id: string | null
+          kind: Database["public"]["Enums"]["order_kind"] | null
           le_add: number | null
           le_axis: number | null
           le_cyl: number | null
@@ -2461,6 +2468,7 @@ export type Database = {
         Returns: Json
       }
       client_order_stats: { Args: { p_client_id: string }; Returns: Json }
+      create_frame_sale: { Args: { payload: Json }; Returns: Json }
       create_order: { Args: { payload: Json }; Returns: Json }
       create_purchase: { Args: { payload: Json }; Returns: string }
       create_transfer: {
@@ -2573,6 +2581,7 @@ export type Database = {
       discount_source: "none" | "client_pending" | "admin_free"
       discount_type: "percent" | "amount"
       field_visibility: "hidden" | "optional" | "required"
+      order_kind: "glasses" | "frame_sale"
       order_source: "app" | "legacy"
       order_status:
         | "confirmed"
@@ -2727,6 +2736,7 @@ export const Constants = {
       discount_source: ["none", "client_pending", "admin_free"],
       discount_type: ["percent", "amount"],
       field_visibility: ["hidden", "optional", "required"],
+      order_kind: ["glasses", "frame_sale"],
       order_source: ["app", "legacy"],
       order_status: [
         "confirmed",

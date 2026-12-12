@@ -5,7 +5,7 @@ import { dbErrorCode, fail, ok, type ActionResult, type ErrorCode } from "@/lib/
 import { searchInput, uuidInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadClientForOrder, type ClientForOrder } from "./data";
-import { createOrderPayloadSchema, photoSchema, slipCheckSchema } from "./schemas";
+import { createOrderPayloadSchema, frameSalePayloadSchema, photoSchema, slipCheckSchema } from "./schemas";
 
 export interface ClientHit {
   id: string;
@@ -74,6 +74,17 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
     return { ok: false, duplicate: { orderId: e.order_id, display: e.display, client: e.client, date: e.date } };
   }
   return { ok: true, orderId: result.order_id!, displayNumber: result.display_number! };
+}
+
+/** « Monture seule »: one call to create_frame_sale — order, items, stock and full payment in one transaction. */
+export async function createFrameSale(input: unknown): Promise<ActionResult<{ orderId: string; displayNumber: string }>> {
+  if (!(await getSessionUser())) return fail("forbidden");
+  const parsed = frameSalePayloadSchema.safeParse(input);
+  if (!parsed.success) return fail("invalidInput");
+  const { data, error } = await (await createClient()).rpc("create_frame_sale", { payload: parsed.data });
+  if (error) return fail(dbErrorCode(error));
+  const result = data as { order_id: string; display_number: string };
+  return ok({ orderId: result.order_id, displayNumber: result.display_number });
 }
 
 /** After the browser uploaded the photo to private/prescriptions/{orderId}/… */

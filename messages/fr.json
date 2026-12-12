@@ -791,7 +791,8 @@
       "90": "3 derniers mois",
       "365": "12 derniers mois",
       "any": "Toutes les dates"
-    }
+    },
+    "frameSale": "Vente monture"
   },
   "wizard": {
     "title": "Nouvelle commande",
@@ -917,7 +918,8 @@
     "duplicateBody": "Le bon {number} a déjà été enregistré pour {client} le {date}. La commande n’a pas été créée.",
     "duplicateNotified": "L’opticien a été prévenu. Vérifiez le numéro sur la fiche papier.",
     "duplicateFix": "Corriger le numéro",
-    "phoneSharedHint": "Même famille ? Vous pouvez aussi créer un nouveau client avec ce numéro."
+    "phoneSharedHint": "Même famille ? Vous pouvez aussi créer un nouveau client avec ce numéro.",
+    "bookletReserved": "La lettre V est réservée aux ventes « Monture seule ». Choisissez une autre lettre."
   },
   "detail": {
     "title": "Commande N° {number}",
@@ -987,7 +989,9 @@
       "reste": "Reste",
       "nom": "Nom",
       "tel": "Téléphone"
-    }
+    },
+    "frameSaleTitle": "Vente monture seule",
+    "frameSaleBody": "Vendue au comptoir, sans client ni ordonnance. Payée et livrée à l’enregistrement."
   },
   "collect": {
     "title": "Encaisser le reste",
@@ -1774,5 +1778,23 @@
       "lowStockEmpty": "Aucune catégorie sous le seuil.",
       "left": "{qty} / min {min}"
     }
+  },
+  "frameSale": {
+    "modeLabel": "Type de commande",
+    "modeGlasses": "Commande complète",
+    "modeFrame": "Monture seule",
+    "description": "Vente d’une monture au comptoir, sans client ni N° du bon.",
+    "storeFixed": "Vente pour la {store}.",
+    "noFrames": "Aucune catégorie de montures : ajoutez-en dans Paramètres › Produits.",
+    "frameRequired": "Choisissez une monture.",
+    "optional": "(facultatif)",
+    "payment": "Paiement",
+    "totalHint": "Prix des articles : {amount}. Vous pouvez demander plus, pas moins.",
+    "paidInFull": "Payée en entier et remise au client tout de suite : la vente est enregistrée « Livrée ».",
+    "submit": "Enregistrer la vente · {total}",
+    "successTitle": "Vente enregistrée",
+    "successBody": "Payée : {total}. Le stock de la succursale est mis à jour.",
+    "another": "Nouvelle vente",
+    "view": "Voir la vente"
   }
 }

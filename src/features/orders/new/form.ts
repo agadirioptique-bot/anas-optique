@@ -129,6 +129,8 @@ export function buildOrderSchema(t: Translate, ctx: { data: NewOrderData }) {
       const issue = (path: (string | number)[], message: string) => c.addIssue({ code: "custom", path, message });
       // Step 1 — slip + client
       if (!v.slipNumber || v.slipNumber <= 0 || !Number.isInteger(v.slipNumber)) issue(["slipNumber"], t("wizard.slipRequired"));
+      // Booklet V holds the automatic numbers of « Monture seule » sales (SPEC §8).
+      else if (v.booklet === "V") issue(["slipNumber"], t("wizard.bookletReserved"));
       else if (v.slipTaken) issue(["slipNumber"], t("errors.duplicateSlip"));
       if (v.clientMode === "existing" && !v.clientId) issue(["clientId"], t("wizard.chooseClient"));
       if (v.clientMode === "new") {

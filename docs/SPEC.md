@@ -182,8 +182,10 @@ clients
 
 orders
   id uuid,
-  store_id (kind must be 'store'), client_id,
-  booklet text not null default '',          -- '' normally; 'B','C'… only if a booklet restarts
+  store_id (kind must be 'store'), client_id,   -- client_id null only for a frame sale
+  kind ('glasses' | 'frame_sale') default 'glasses',  -- frame_sale = « Monture seule » (§8, 2026-12-12)
+  booklet text not null default '',          -- '' normally; 'B','C'… only if a booklet restarts;
+                                             -- 'V' = frame sales only, numbered automatically (CNT-V-00001)
   slip_number int not null check (> 0),      -- number printed on the paper slip, typed by secretary
   UNIQUE (store_id, booklet, slip_number),
   status ('confirmed' | 'in_workshop' | 'prepared' | 'in_store' | 'delivered' | 'cancelled'),
@@ -296,6 +298,7 @@ All are `security definer`, `set search_path = ''`, check `auth_role()` / `auth_
 | Function | Who | What it does |
 |---|---|---|
 | `create_order(payload jsonb)` | secretary (own store), super admin | Validates prescription, slip number uniqueness, stock ≥ qty for each item (lock rows), total ≥ frame_revenue, discount rules, **lens type required when the order has a frame — the shop's or the client's own** (`OPTICOR:LENS_TYPE_REQUIRED`, decided 2026-12-01; prescription stays optional); inserts order, items, treatments, first payment (deposit, may be 0), stock movements (`sale`), status history; returns `{ order_id, display_number }`. On duplicate slip: returns `{ error: 'DUPLICATE_SLIP', existing: {display, client, date} }` **and** notifies super admins (do not raise, so the notification is kept). |
+| `create_frame_sale(payload jsonb)` | secretary (own store), super admin | « Monture seule » (2026-12-12): `{store_id, items, total, method_id}`. Exactly one frame (qty 1) + optional contact lenses / accessories, active categories, price = today's sale price (`OPTICOR:FRAME_RULE`, `INVALID_INPUT`); total ≥ items (`TOTAL_BELOW_ITEMS`); stock (`NO_STOCK`). Inserts an order `kind = 'frame_sale'` **without client**, booklet `V` with the store's next number (advisory lock), status `delivered` at once, `frame_revenue = total`, items + `sale` stock movements, one payment of the total, history `null → delivered`; returns `{ order_id, display_number }`. Cancelled like any order (`cancel_order`: stock back, optional refund). |
 | `change_order_status(order_id, to_status)` | secretary (own store), super admin | Allowed moves: forward one step, or back one step (super admin only; down to `confirmed`, never *from* `delivered`). `delivered` only if balance = 0. Writes history. Triggers loyalty check on delivered. |
 | `add_payment(order_id, amount, method_id)` | both | amount > 0 and ≤ balance. |
 | `deliver_order(order_id, final_payment jsonb null)` | both | Optional final payment + status delivered in one transaction. |
@@ -350,7 +353,11 @@ Keep the demo's look, layout and interactions (see DESIGN.md). Behaviour changes
 
 **Orders** (both roles) — keep as in demo: Board (5 columns + drag & drop + "Next step" button) / List, search, "Balance due > 0", "Show cancelled". The list shows the newest 500 matches with the real total; its search runs on the server (name, phone, N° in any form) so the 2021–2023 history is found too. Card shows display number `CNT-00832`.
 
-**New order** (3 steps, sticky summary on the right):
+**New order** — two choices at the top (2026-12-12), kept in the URL (`?type=frame`):
+- **« Commande complète »**: the 3-step wizard below (glasses for a client).
+- **« Monture seule »**: one page, for a frame sold over the counter — **no client, no slip number, no prescription**. Store (fixed for a secretary), frame category cards with the store's stock, optional contact lenses / accessories (qty), **total pre-filled with the items' price** (may go up, never below), payment method; « Enregistrer la vente » → `create_frame_sale`: paid in full and **delivered** at once, number `CNT-V-00001`. Shown as « Vente monture » in the lists and on the board (delivered, last 7 days); its page has a « Vente monture seule » banner and no prescription, client, lenses or photo; the super admin can cancel it. It counts in revenue, payments and frame categories, never in the workshop times. The wizard refuses booklet letter V (`wizard.bookletReserved`).
+
+**Commande complète** (3 steps, sticky summary on the right):
 1. *Client*: store (secretary: fixed), **"N° du bon" (required, integer, shows the prefix before the input: `CNT-` [00832])**, existing client search (name/phone) or new client (name, phone required + unique, WhatsApp toggle). Loyal client → yellow banner; pending discount → banner "Remise approuvée : 10 %" with "Appliquer".
 2. *Measurements*: SPH/CYL/AXIS/ADD per eye with ±0.25 steppers, Copy RE → LE, "Reuse last measurements", then built-in + custom fields according to visibility.
 3. *Products & payment*: product type tabs from `product_types`. **Frames: grid of category cards** (name, sale price, "N in stock" in this store; disabled when 0 with tooltip "0 en stock — demander un transfert"). Toggle "Monture du client" (flag shown on the order everywhere). Contact lenses / accessories: category + qty. Lens type (single select) + treatments (multi chips) + lens details (free text) — **no lens prices**. Payment: "Total" typed by secretary (must be ≥ frame/items price), discount line if applied, deposit with 30 / 50 / 100 % chips, payment method, balance due. Confirm → `create_order`.

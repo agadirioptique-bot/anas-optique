@@ -134,7 +134,7 @@ export function OrdersPage({
       sortValue: (r) => r.clientName,
       cell: (r) => (
         <div className="min-w-0">
-          <p className="truncate font-medium">{r.clientName}</p>
+          <p className={cn("truncate font-medium", r.frameSale && "text-muted-foreground")}>{r.frameSale ? t("orders.frameSale") : r.clientName}</p>
           <p className="num flex items-center gap-1 text-xs text-muted-foreground">
             {r.clientHasWhatsapp && <WhatsAppIcon className="size-3 text-whatsapp" />}
             {formatPhone(r.clientPhone)}
@@ -262,7 +262,7 @@ export function OrdersPage({
                     <span className="num font-semibold text-primary">{r.displayNumber}</span>
                     <span className="text-xs text-muted-foreground">{f.date(r.createdAt)}</span>
                   </div>
-                  <p className="truncate text-sm font-medium">{r.clientName}</p>
+                  <p className={cn("truncate text-sm font-medium", r.frameSale && "text-muted-foreground")}>{r.frameSale ? t("orders.frameSale") : r.clientName}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={r.status} />
                     {showStore && <span className="text-xs text-muted-foreground">{r.storeName}</span>}

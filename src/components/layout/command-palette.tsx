@@ -93,7 +93,7 @@ export function CommandPalette() {
                 <CommandItem key={o.id} value={`order-${o.id}`} onSelect={() => go(`/orders/${o.id}`)}>
                   <FileText />
                   <span className="num font-semibold">{o.display_number}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.client_name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.kind === "frame_sale" ? t("orders.frameSale") : o.client_name}</span>
                   <StatusBadge status={o.status} />
                 </CommandItem>
               ))}

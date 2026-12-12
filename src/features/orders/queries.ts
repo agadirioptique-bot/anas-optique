@@ -13,7 +13,8 @@ export interface OrderRow {
   storeName: string;
   displayNumber: string;
   status: OrderStatus;
-  clientId: string;
+  /** null: « Monture seule » sale, which has no client (SPEC §8). */
+  clientId: string | null;
   clientName: string;
   clientPhone: string;
   clientHasWhatsapp: boolean;
@@ -26,6 +27,8 @@ export interface OrderRow {
   /** null: Excel history line without a date (SPEC §12) — never on the board, the workshop or the dashboard. */
   createdAt: string | null;
   statusSince: string;
+  /** Frame sold alone over the counter: no client, no prescription, delivered when sold. */
+  frameSale: boolean;
 }
 
 type OverviewRow = Database["public"]["Views"]["order_overview"]["Row"];
@@ -37,7 +40,7 @@ export function toOrderRow(r: Partial<OverviewRow>): OrderRow {
     storeName: r.store_name ?? "",
     displayNumber: r.display_number ?? "",
     status: r.status!,
-    clientId: r.client_id!,
+    clientId: r.client_id ?? null,
     clientName: r.client_name ?? "",
     clientPhone: r.client_phone ?? "",
     clientHasWhatsapp: !!r.client_has_whatsapp,
@@ -49,11 +52,12 @@ export function toOrderRow(r: Partial<OverviewRow>): OrderRow {
     frameName: r.frame_name ?? null,
     createdAt: r.created_at ?? null,
     statusSince: r.status_since ?? r.created_at ?? "",
+    frameSale: r.kind === "frame_sale",
   };
 }
 
 const COLUMNS =
-  "id, store_id, store_name, display_number, status, client_id, client_name, client_phone, client_has_whatsapp, client_is_loyal, total, paid, balance, discount_amount, client_own_frame, frame_name, created_at, status_since, slip_number, booklet, subtotal, store_prefix, delivered_at, cancelled_at, re_sph, re_cyl, re_axis, re_add, le_sph, le_cyl, le_axis, le_add";
+  "id, store_id, store_name, display_number, status, client_id, client_name, client_phone, client_has_whatsapp, client_is_loyal, total, paid, balance, discount_amount, client_own_frame, frame_name, created_at, status_since, slip_number, booklet, subtotal, store_prefix, delivered_at, cancelled_at, re_sph, re_cyl, re_axis, re_add, le_sph, le_cyl, le_axis, le_add, kind";
 
 /**
  * Board: every order still in progress, delivered in the last 7 days, cancelled in the last

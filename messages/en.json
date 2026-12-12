@@ -791,7 +791,8 @@
       "90": "Last 3 months",
       "365": "Last 12 months",
       "any": "Any date"
-    }
+    },
+    "frameSale": "Frame sale"
   },
   "wizard": {
     "title": "New order",
@@ -917,7 +918,8 @@
     "duplicateBody": "Slip {number} was already saved for {client} on {date}. The order was not created.",
     "duplicateNotified": "The optician has been notified. Check the number on the paper slip.",
     "duplicateFix": "Fix the number",
-    "phoneSharedHint": "Same family? You can also create a new client with this number."
+    "phoneSharedHint": "Same family? You can also create a new client with this number.",
+    "bookletReserved": "Letter V is kept for « Frame only » sales. Choose another letter."
   },
   "detail": {
     "title": "Order No. {number}",
@@ -987,7 +989,9 @@
       "reste": "Balance",
       "nom": "Name",
       "tel": "Phone"
-    }
+    },
+    "frameSaleTitle": "Frame-only sale",
+    "frameSaleBody": "Sold over the counter, without client or prescription. Paid and delivered when recorded."
   },
   "collect": {
     "title": "Collect the balance",
@@ -1774,5 +1778,23 @@
       "lowStockEmpty": "No category below its threshold.",
       "left": "{qty} / min {min}"
     }
+  },
+  "frameSale": {
+    "modeLabel": "Order type",
+    "modeGlasses": "Full order",
+    "modeFrame": "Frame only",
+    "description": "A frame sold over the counter, without client or slip number.",
+    "storeFixed": "Sale for {store}.",
+    "noFrames": "No frame category yet: add one in Settings › Products.",
+    "frameRequired": "Choose a frame.",
+    "optional": "(optional)",
+    "payment": "Payment",
+    "totalHint": "Items price: {amount}. You may charge more, not less.",
+    "paidInFull": "Paid in full and handed over right away: the sale is recorded as « Delivered ».",
+    "submit": "Record the sale · {total}",
+    "successTitle": "Sale recorded",
+    "successBody": "Paid: {total}. The store's stock is updated.",
+    "another": "New sale",
+    "view": "View the sale"
   }
 }

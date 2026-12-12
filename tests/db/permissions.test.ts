@@ -108,11 +108,11 @@ describe.skipIf(!hasDbEnv)("permissions (RLS + RPC checks)", () => {
   it("secretary cannot set discounts, cancel, or step an order back", async () => {
     const { data: order } = await f.secretary.from("orders").select("client_id").eq("id", orderA).single();
 
-    const direct = await f.secretary.from("clients").update({ pending_discount_type: "percent", pending_discount_value: 50 }).eq("id", order!.client_id);
+    const direct = await f.secretary.from("clients").update({ pending_discount_type: "percent", pending_discount_value: 50 }).eq("id", order!.client_id!);
     expect(direct.error?.code).toBe("42501");
 
     expectDbError(
-      (await f.secretary.rpc("set_client_discount", { p_client_id: order!.client_id, p_type: "percent", p_value: 10 })).error,
+      (await f.secretary.rpc("set_client_discount", { p_client_id: order!.client_id!, p_type: "percent", p_value: 10 })).error,
       "FORBIDDEN",
     );
     expectDbError((await f.secretary.rpc("apply_free_discount", { p_order_id: orderA, p_amount: 10 })).error, "FORBIDDEN");
@@ -128,7 +128,7 @@ describe.skipIf(!hasDbEnv)("permissions (RLS + RPC checks)", () => {
 
   it("secretary can edit a client's contact fields", async () => {
     const { data: order } = await f.secretary.from("orders").select("client_id").eq("id", orderA).single();
-    const { error } = await f.secretary.from("clients").update({ notes: "Préfère être appelé le matin" }).eq("id", order!.client_id);
+    const { error } = await f.secretary.from("clients").update({ notes: "Préfère être appelé le matin" }).eq("id", order!.client_id!);
     expect(error).toBeNull();
   });
 
@@ -178,7 +178,7 @@ describe.skipIf(!hasDbEnv)("permissions (RLS + RPC checks)", () => {
 
   it("client stats count all stores, search stays in scope", async () => {
     const { data: order } = await f.admin.from("orders").select("client_id").eq("id", orderB).single();
-    const stats = await f.secretary.rpc("client_order_stats", { p_client_id: order!.client_id });
+    const stats = await f.secretary.rpc("client_order_stats", { p_client_id: order!.client_id! });
     expect(stats.error).toBeNull();
     expect((stats.data as { orders: number }).orders).toBe(1);
 
@@ -196,10 +196,10 @@ describe.skipIf(!hasDbEnv)("permissions (RLS + RPC checks)", () => {
     for (const key of ["total", "paid", "balance", "spent", "subtotal"]) expect(rows[0]).not.toHaveProperty(key);
 
     const { data: order } = await f.admin.from("orders").select("client_id").eq("id", orderB).single();
-    const stats = await f.secretary.rpc("client_order_stats", { p_client_id: order!.client_id });
+    const stats = await f.secretary.rpc("client_order_stats", { p_client_id: order!.client_id! });
     expect(stats.data).toMatchObject({ spent: null, owed: null });
     // 400 DH order, nothing paid yet: spent = money really paid (QA 2026-12-01), the rest is owed.
-    const adminStats = await f.admin.rpc("client_order_stats", { p_client_id: order!.client_id });
+    const adminStats = await f.admin.rpc("client_order_stats", { p_client_id: order!.client_id! });
     expect(adminStats.data).toMatchObject({ spent: 0, owed: 400 });
 
     const names = await f.secretary.rpc("user_names", { p_ids: [f.adminId] });

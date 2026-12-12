@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Ban, Banknote, BadgePercent, Camera, ExternalLink, Glasses, History, Loader2, MoreHorizontal, Phone, Plus, ReceiptText } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgePercent, Ban, Banknote, Camera, ExternalLink, Glasses, History, Loader2, MoreHorizontal, Phone, Plus, ReceiptText, ShoppingBag } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -115,12 +115,13 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
   const whatsapp = row.status === "in_store" ? readyHref(row) : null;
   // Imported history (SPEC §12): read only, no action at all.
   const legacy = order.legacy;
+  const frameSale = order.frameSale;
   // The Excel sheet has a day at most, never a time; many lines have no date at all (« Date inconnue »).
   const when = (at: string | null) => (legacy ? f.date(at) : f.dateTime(at));
   const active = !legacy && row.status !== "cancelled" && row.status !== "delivered";
   const canCollect = !legacy && row.status !== "cancelled" && row.balance > 0;
   // A secretary tells the optician about a confirmed, arrived or delivered order (SPEC §8); never on imported history.
-  const notifyStep = isSuperAdmin || legacy ? null : adminNotifyStep(row.status);
+  const notifyStep = isSuperAdmin || legacy || frameSale ? null : adminNotifyStep(row.status);
   // Free discount: at most the balance, and the total never goes below the frame + products price.
   const maxDiscount = Math.max(0, Math.round(Math.min(row.balance, row.total - order.frameRevenue) * 100) / 100);
   const canDiscount = isSuperAdmin && active && maxDiscount > 0 && order.discountSource !== "client_pending";
@@ -237,6 +238,16 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
         </div>
       )}
 
+      {frameSale && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl bg-muted px-4 py-3 text-sm" data-testid="frame-sale-banner">
+          <ShoppingBag className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-medium">{t("detail.frameSaleTitle")}</p>
+            <p className="text-muted-foreground">{t("detail.frameSaleBody")}</p>
+          </div>
+        </div>
+      )}
+
       {row.status === "cancelled" && (
         <p className="mb-6 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive-text">
           {t("detail.cancelledOn", { date: order.cancelledAt ? f.dateTime(order.cancelledAt) : "—" })}
@@ -251,24 +262,27 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px]">
+      {/* A frame sale has nothing for the side column (no client, no photo). */}
+      <div className={cn("grid grid-cols-1 gap-6", frameSale ? "max-w-3xl" : "lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px]")}>
         <div className="min-w-0 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("detail.prescription")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <PrescriptionTable od={order.od} og={order.og} />
-              <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-                {visible("ep_re") && order.epRe !== null && <Info label={t("detail.epRe")}>{order.epRe} mm</Info>}
-                {visible("ep_le") && order.epLe !== null && <Info label={t("detail.epLe")}>{order.epLe} mm</Info>}
-                {visible("fitting_height") && order.fittingHeight !== null && <Info label={t("detail.fittingHeight")}>{order.fittingHeight} mm</Info>}
-                {order.visionType && <Info label={t("detail.visionType")}>{localized(order.visionType, locale)}</Info>}
-                {order.doctorName && <Info label={t("detail.doctor")}>{order.doctorName}</Info>}
-                {order.prescriptionDate && <Info label={t("detail.prescriptionDate")}>{f.date(order.prescriptionDate)}</Info>}
-              </dl>
-            </CardContent>
-          </Card>
+          {!frameSale && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("detail.prescription")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <PrescriptionTable od={order.od} og={order.og} />
+                <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+                  {visible("ep_re") && order.epRe !== null && <Info label={t("detail.epRe")}>{order.epRe} mm</Info>}
+                  {visible("ep_le") && order.epLe !== null && <Info label={t("detail.epLe")}>{order.epLe} mm</Info>}
+                  {visible("fitting_height") && order.fittingHeight !== null && <Info label={t("detail.fittingHeight")}>{order.fittingHeight} mm</Info>}
+                  {order.visionType && <Info label={t("detail.visionType")}>{localized(order.visionType, locale)}</Info>}
+                  {order.doctorName && <Info label={t("detail.doctor")}>{order.doctorName}</Info>}
+                  {order.prescriptionDate && <Info label={t("detail.prescriptionDate")}>{f.date(order.prescriptionDate)}</Info>}
+                </dl>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -297,15 +311,17 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
                   ))}
                 </ul>
               )}
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Info label={t("detail.lensType")}>{order.lensType ? localized(order.lensType, locale) : "—"}</Info>
-                <Info label={t("detail.treatments")}>{data.treatments.length ? data.treatments.map((tr) => localized(tr, locale)).join(" · ") : "—"}</Info>
-                {order.lensDetails && (
-                  <div className="sm:col-span-2">
-                    <Info label={t("wizard.lensDescription")}>{order.lensDetails}</Info>
-                  </div>
-                )}
-              </dl>
+              {!frameSale && (
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Info label={t("detail.lensType")}>{order.lensType ? localized(order.lensType, locale) : "—"}</Info>
+                  <Info label={t("detail.treatments")}>{data.treatments.length ? data.treatments.map((tr) => localized(tr, locale)).join(" · ") : "—"}</Info>
+                  {order.lensDetails && (
+                    <div className="sm:col-span-2">
+                      <Info label={t("wizard.lensDescription")}>{order.lensDetails}</Info>
+                    </div>
+                  )}
+                </dl>
+              )}
             </CardContent>
           </Card>
 
@@ -445,7 +461,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
               </CardContent>
             </Card>
           )}
-          <PhotoCard data={data} />
+          {!frameSale && <PhotoCard data={data} />}
         </div>
       </div>
     </>
