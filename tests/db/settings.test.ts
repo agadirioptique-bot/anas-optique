@@ -61,7 +61,7 @@ describe.skipIf(!hasDbEnv)("settings", () => {
     const first = await f.secretary.rpc("create_order", { payload: ownFrameOrder(f, f.storeA, { subtotal: 0 }) as Json });
     const firstId = (first.data as { order_id: string }).order_id;
     const { data: order } = await f.admin.from("orders").select("client_id").eq("id", firstId).single();
-    const clientId = order!.client_id;
+    const clientId = order!.client_id!;
     const second = await f.secretary.rpc("create_order", {
       payload: ownFrameOrder(f, f.storeA, { new_client: undefined, client_id: clientId, subtotal: 0 }) as Json,
     });

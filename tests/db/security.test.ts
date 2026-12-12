@@ -47,6 +47,7 @@ const SUPER_ADMIN_ONLY: Record<string, Call> = {
 const STORE_SCOPED: Record<string, Call> = {
   add_payment: (f, c) => ({ p_order_id: c.orderB, p_amount: 1, p_method_id: f.ids.cash }),
   change_order_status: (_, c) => ({ p_order_id: c.orderB, p_to_status: "in_workshop" }),
+  create_frame_sale: (f) => ({ payload: { store_id: f.storeB, items: [], total: 0, method_id: f.ids.cash } }),
   create_order: (f) => ({ payload: ownFrameOrder(f, f.storeB) }),
   deliver_order: (_, c) => ({ p_order_id: c.orderB, p_final_payment: null }),
   order_discount_events: (_, c) => ({ p_order_id: c.orderB }),
@@ -139,7 +140,7 @@ describe.skipIf(!hasDbEnv)("security matrix", () => {
     if (error) throw error;
     const orderB = (data as { order_id: string }).order_id;
     const { data: order } = await f.admin.from("orders").select("client_id").eq("id", orderB).single();
-    ctx = { orderB, client: order!.client_id };
+    ctx = { orderB, client: order!.client_id! };
     // Something in every admin-only relation: a purchase with lines, a supplier payment (→ charge).
     const category = await f.newFrameCategory("security");
     await f.addStock(f.storeA, category, 1);

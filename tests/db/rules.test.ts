@@ -217,7 +217,7 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
     expectDbError((await f.admin.rpc("apply_free_discount", { p_order_id: created.order_id, p_amount: 301 })).error, "DISCOUNT_TOO_HIGH");
     expect((await f.admin.rpc("apply_free_discount", { p_order_id: created.order_id, p_amount: 50 })).error).toBeNull();
 
-    expect((await f.admin.rpc("set_client_discount", { p_client_id: order!.client_id, p_type: "percent", p_value: 10 })).error).toBeNull();
+    expect((await f.admin.rpc("set_client_discount", { p_client_id: order!.client_id!, p_type: "percent", p_value: 10 })).error).toBeNull();
     const withDiscount = await createOrder(
       f.secretary,
       ownFrameOrder(f, f.storeA, { new_client: undefined, client_id: order!.client_id, apply_client_discount: true, subtotal: 400 }),
@@ -243,7 +243,7 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
   it("client file: money really paid and still owed, history store not counted (QA 2026-12-01)", async () => {
     const order = await createOrder(f.secretary, ownFrameOrder(f, f.storeA, { subtotal: 1000, deposit: { amount: 300, method_id: f.ids.cash } }));
     const { data: row } = await f.admin.from("orders").select("client_id").eq("id", order.order_id).single();
-    const stats = async (db: Db) => (await db.rpc("client_order_stats", { p_client_id: row!.client_id })).data as Record<string, unknown>;
+    const stats = async (db: Db) => (await db.rpc("client_order_stats", { p_client_id: row!.client_id! })).data as Record<string, unknown>;
     expect(await stats(f.admin)).toMatchObject({ orders: 1, stores: 1, spent: 300, owed: 700 });
     expect(await stats(f.secretary)).toMatchObject({ orders: 1, spent: null, owed: null });
 
@@ -317,7 +317,7 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
 
     const firstOrder = await createOrder(f.secretary, ownFrameOrder(f, f.storeA, { subtotal: 0 }));
     const { data: order } = await f.admin.from("orders").select("client_id").eq("id", firstOrder.order_id).single();
-    const clientId = order!.client_id;
+    const clientId = order!.client_id!;
 
     const deliver = async (orderId: string) => {
       await moveTo(f.secretary, orderId, ["in_workshop", "prepared", "in_store"]);
