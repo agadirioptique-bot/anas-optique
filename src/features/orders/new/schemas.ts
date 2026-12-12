@@ -56,3 +56,15 @@ export const slipCheckSchema = z.object({
 });
 
 export const photoSchema = z.object({ orderId: uuid, path: z.string().min(1).max(300) });
+
+/** « Monture seule » (SPEC §8): payload of create_frame_sale — no client, no slip number. */
+export const frameSalePayloadSchema = z
+  .object({
+    store_id: uuid,
+    items: z.array(z.object({ category_id: uuid, qty: z.number().int().positive().max(99) })).min(1).max(20),
+    total: z.number().min(0).max(10_000_000).multipleOf(0.01),
+    method_id: uuid,
+  })
+  .refine((p) => new Set(p.items.map((i) => i.category_id)).size === p.items.length, { path: ["items"], message: "duplicate" });
+
+export type FrameSalePayload = z.infer<typeof frameSalePayloadSchema>;

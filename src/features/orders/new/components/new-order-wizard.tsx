@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronUp, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { FormProvider, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { toast } from "sonner";
 import { WhatsAppIcon } from "@/components/shared/badges";
@@ -138,7 +138,7 @@ const STEP_OF_ERROR: Partial<Record<ErrorCode, number>> = {
   frameRule: 2,
 };
 
-function Wizard() {
+function Wizard({ modeSwitch }: { modeSwitch?: ReactNode }) {
   const t = useTranslations();
   const f = useFormat();
   const ctx = useNewOrder();
@@ -234,6 +234,7 @@ function Wizard() {
     <FormProvider {...form}>
       <div ref={topRef} className="scroll-mt-20" />
       <PageHeader title={t("wizard.title")} description={t("wizard.stepOf", { current: step + 1, total: STEPS.length })} />
+      {step === 0 && modeSwitch}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -349,10 +350,10 @@ function Wizard() {
   );
 }
 
-export function NewOrderWizard({ data }: { data: NewOrderData }) {
+export function NewOrderWizard({ data, modeSwitch }: { data: NewOrderData; modeSwitch?: ReactNode }) {
   return (
     <NewOrderProvider data={data}>
-      <Wizard />
+      <Wizard modeSwitch={modeSwitch} />
     </NewOrderProvider>
   );
 }

@@ -57,7 +57,7 @@ export const OrderCard = forwardRef<HTMLDivElement, OrderCardProps>(function Ord
           {handle}
         </span>
       </div>
-      <p className="mt-1.5 truncate font-medium">{row.clientName || "—"}</p>
+      <p className={cn("mt-1.5 truncate font-medium", row.frameSale && "text-muted-foreground")}>{row.frameSale ? t("orders.frameSale") : row.clientName || "—"}</p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="num text-sm text-muted-foreground">{f.money(row.total)}</span>
         {row.status !== "cancelled" && <ResteBadge reste={row.balance} />}
