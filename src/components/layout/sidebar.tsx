@@ -7,7 +7,7 @@ import { BrandName, LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Link, usePathname } from "@/i18n/navigation";
-import { homePath, isNavActive, visibleNav } from "@/lib/permissions";
+import { canAccessRoute, homePath, isNavActive, visibleNav } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { NAV_ICONS, useNavBadges } from "./nav-config";
 import { useShell } from "./shell-context";
@@ -43,21 +43,23 @@ export function Sidebar() {
         <BrandName name="OPTICOR" className={cn("truncate text-sm", label)} />
       </Link>
 
-      <div className="px-3 pb-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button asChild size="lg" className="w-full justify-center gap-2 px-0 shadow-soft lg:px-4">
-              <Link href="/orders/new" aria-label={t("newOrder")}>
-                <Plus className="size-5" />
-                <span className={label}>{t("newOrder")}</span>
-              </Link>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right" className={tip}>
-            {t("newOrder")}
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      {canAccessRoute(user.role, "/orders/new") && (
+        <div className="px-3 pb-3">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button asChild size="lg" className="w-full justify-center gap-2 px-0 shadow-soft lg:px-4">
+                <Link href="/orders/new" aria-label={t("newOrder")}>
+                  <Plus className="size-5" />
+                  <span className={label}>{t("newOrder")}</span>
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className={tip}>
+              {t("newOrder")}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      )}
 
       <nav className="flex-1 overflow-y-auto px-3 py-2">
         <ul className="space-y-1">

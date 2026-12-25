@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { NotificationsProvider } from "@/features/notifications/components/notifications-provider";
+import { canAccessRoute } from "@/lib/permissions";
 import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
 import { ShellProvider, type ShellValue } from "./shell-context";
@@ -43,7 +44,7 @@ export function AppShell({
             </main>
           </div>
           <MobileNav />
-          <CommandPalette />
+          {canAccessRoute(value.user.role, "/orders") && <CommandPalette />}
         </div>
       </NotificationsProvider>
     </ShellProvider>

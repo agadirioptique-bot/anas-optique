@@ -1,15 +1,20 @@
 import { pageMetadata } from "@/components/shared/placeholder-page";
-import { requireUser, superAdminPage } from "@/features/auth/guards";
+import { requireUser, rolePage } from "@/features/auth/guards";
 import { getVisibleStores } from "@/features/auth/session";
 import { getOrderReference } from "@/features/orders/queries";
 import { getActiveStore } from "@/features/shell/store-scope";
+import { LabPage } from "@/features/workshop/components/lab-page";
 import { WorkshopPage } from "@/features/workshop/components/workshop-page";
-import { getWorkshopQueue } from "@/features/workshop/queries";
+import { getLabOrders, getWorkshopQueue } from "@/features/workshop/queries";
 
 export const generateMetadata = pageMetadata("workshop");
 
-export default superAdminPage(async function Page() {
+export default rolePage(["super_admin", "lab"], async function Page() {
   const user = await requireUser();
+  if (user.role === "lab") {
+    const [orders, { stuckDays }] = await Promise.all([getLabOrders(), getOrderReference()]);
+    return <LabPage orders={orders} stuckDays={stuckDays} />;
+  }
   const stores = await getVisibleStores(user);
   const active = await getActiveStore(user, stores);
   // Top-bar store selector (SPEC §11): one store, or every store with a store pill on each card.

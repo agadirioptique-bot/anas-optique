@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Clock, Glasses, Loader2, Timer } from "lucide-react";
-import { useLocale, useNow, useTranslations } from "next-intl";
+import { ArrowRight, Glasses, Loader2 } from "lucide-react";
+import { useNow, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { STATUS_DOT, StatusBadge } from "@/components/shared/badges";
 import { ChoiceChips } from "@/components/shared/choice-chips";
@@ -10,17 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Labeled } from "@/features/orders/new/data";
 import { nextStatus, OrderActionsProvider, useOrderActions } from "@/features/orders/components/order-actions";
-import { prescriptionLine } from "@/features/orders/lib/prescription";
 import { Link } from "@/i18n/navigation";
-import { localized } from "@/lib/localized";
 import { cn } from "@/lib/utils";
-import { daysSince, isLate, progress, QUEUE, workshopSummary, type StuckDays } from "../lib";
+import { isLate, QUEUE, workshopSummary, type StuckDays } from "../lib";
 import type { WorkshopOrder } from "../queries";
+import { GlassesSpecSheet, StepProgress } from "./glasses-spec";
 
 type Filter = "all" | "late" | (typeof QUEUE)[number];
-
-const BAR = { ok: "bg-success", soon: "bg-attention", late: "bg-destructive" } as const;
-const TEXT = { ok: "text-success-text", soon: "text-attention-text", late: "text-destructive" } as const;
 
 /** Workshop queue (SPEC §8, super admin): oldest first, one main action per card that moves the status. */
 export function WorkshopPage({
@@ -111,18 +107,10 @@ function Workshop({ orders, stuckDays, storeName }: { orders: WorkshopOrder[]; s
 
 function WorkshopCard({ order: o, stuckDays, now, showStore }: { order: WorkshopOrder; stuckDays: StuckDays; now: Date; showStore: boolean }) {
   const t = useTranslations();
-  const locale = useLocale();
   const actions = useOrderActions();
   const [moving, setMoving] = useState(false);
   const next = nextStatus(o.status);
   const late = isLate(o, stuckDays, now);
-  const bar = progress(o, stuckDays, now);
-  const inStatus = daysSince(o.statusSince, now);
-  const age = daysSince(o.createdAt, now);
-  const measures = [
-    o.epRe !== null && o.epLe !== null ? t("workshop.ep", { re: o.epRe, le: o.epLe }) : null,
-    o.fittingHeight !== null ? t("workshop.height", { value: o.fittingHeight }) : null,
-  ].filter(Boolean);
 
   return (
     <Card className={cn("h-full gap-3 py-4", late && "border-destructive/60")} data-testid={`workshop-card-${o.displayNumber}`}>
@@ -138,57 +126,8 @@ function WorkshopCard({ order: o, stuckDays, now, showStore }: { order: Workshop
           {showStore && <span className="font-normal text-muted-foreground"> · {o.storeName}</span>}
         </p>
 
-        <div className="space-y-0.5 rounded-xl bg-muted/60 px-3 py-2 text-sm">
-          <p className="num">
-            <span className="mr-2 font-bold">{t("rx.od")}</span>
-            {prescriptionLine(o.rx.od)}
-          </p>
-          <p className="num">
-            <span className="mr-2 font-bold">{t("rx.og")}</span>
-            {prescriptionLine(o.rx.og)}
-          </p>
-          {measures.length > 0 && <p className="num pt-0.5 text-xs text-muted-foreground">{measures.join(" · ")}</p>}
-        </div>
-
-        <dl className="space-y-1.5 text-sm">
-          <div className="flex gap-2">
-            <dt className="w-16 shrink-0 text-muted-foreground">{t("workshop.lens")}</dt>
-            <dd className="min-w-0 space-y-1">
-              <span className={cn("block font-medium", !o.lensType && "text-muted-foreground")}>{o.lensType ? localized(o.lensType, locale) : t("workshop.noLensType")}</span>
-              {o.treatments.length > 0 && (
-                <span className="flex flex-wrap gap-1">
-                  {o.treatments.map((tr) => (
-                    <span key={tr.label_fr} className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-medium text-accent-foreground">
-                      {localized(tr, locale)}
-                    </span>
-                  ))}
-                </span>
-              )}
-              {o.lensDetails && <span className="block text-xs whitespace-pre-line text-muted-foreground">{o.lensDetails}</span>}
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="w-16 shrink-0 text-muted-foreground">{t("workshop.frame")}</dt>
-            <dd className="min-w-0 truncate font-medium">{o.ownFrame ? t("detail.clientFrame") : (o.frameName ?? "—")}</dd>
-          </div>
-        </dl>
-
-        <div className="mt-auto space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className={cn("flex items-center gap-1 font-medium", TEXT[bar.tone])}>
-              {late ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : <Timer className="size-3.5" aria-hidden="true" />}
-              {t("orders.daysInStatus", { count: inStatus })}
-              {late && <span className="rounded bg-destructive/10 px-1.5 py-0.5 font-semibold">{t("workshop.late")}</span>}
-            </span>
-            <span className="flex items-center gap-1 text-muted-foreground">
-              <Clock className="size-3.5" aria-hidden="true" />
-              {t("workshop.age", { count: age })}
-            </span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            <div className={cn("h-full rounded-full transition-all", BAR[bar.tone])} style={{ width: `${Math.round(bar.ratio * 100)}%` }} />
-          </div>
-        </div>
+        <GlassesSpecSheet order={o} />
+        <StepProgress order={o} stuckDays={stuckDays} now={now} />
 
         {next && (
           <Button

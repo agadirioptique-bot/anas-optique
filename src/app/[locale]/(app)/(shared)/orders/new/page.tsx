@@ -1,5 +1,5 @@
 import { pageMetadata } from "@/components/shared/placeholder-page";
-import { requireUser, userPage } from "@/features/auth/guards";
+import { requireUser, staffPage } from "@/features/auth/guards";
 import { getVisibleStores } from "@/features/auth/session";
 import { NewOrderPage } from "@/features/orders/new/components/new-order-page";
 import { getNewOrderData } from "@/features/orders/new/data";
@@ -7,7 +7,7 @@ import { getActiveStore } from "@/features/shell/store-scope";
 
 export const generateMetadata = pageMetadata("newOrder");
 
-export default userPage(async function Page({ searchParams }: PageProps<"/[locale]/orders/new">) {
+export default staffPage(async function Page({ searchParams }: PageProps<"/[locale]/orders/new">) {
   const user = await requireUser();
   const { client, type } = await searchParams;
   const activeStore = await getActiveStore(user, await getVisibleStores(user));

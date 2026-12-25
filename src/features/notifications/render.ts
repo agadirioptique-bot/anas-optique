@@ -9,6 +9,9 @@ export const KINDS = [
   "order_stuck",
   "duplicate_slip_blocked",
   "recurring_charges_pending",
+  "lab_order_received",
+  "lab_order_cancelled",
+  "order_ready",
 ] as const;
 export type NotificationKind = (typeof KINDS)[number] | "unknown";
 
@@ -60,6 +63,11 @@ export function notificationView(n: NotificationRow, t: Translate, statusLabel: 
       const days = Math.max(0, Math.floor((raised - since) / 86_400_000));
       return view({ number: str(p.display_number), status: statusLabel(str(p.status)), days }, p.order_id ? `/orders/${str(p.order_id)}` : (n.link ?? "/orders"));
     }
+    case "lab_order_received":
+    case "lab_order_cancelled":
+      return view({ number: str(p.display_number), store: str(p.store_name) }, "/workshop");
+    case "order_ready":
+      return view({ number: str(p.display_number), store: str(p.store_name), by: str(p.by) }, p.order_id ? `/orders/${str(p.order_id)}` : (n.link ?? "/orders"));
     case "duplicate_slip_blocked":
       return view({ number: str(p.display_number) }, p.order_id ? `/orders/${str(p.order_id)}` : (n.link ?? "/orders"));
     case "recurring_charges_pending":

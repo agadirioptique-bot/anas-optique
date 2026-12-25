@@ -19,7 +19,7 @@ import type { OrderDetailData } from "../detail";
 import type { Labeled } from "../new/data";
 import { uploadPrescriptionPhoto } from "../lib/photo-upload";
 import { useReadyWhatsAppHref } from "../use-whatsapp";
-import { nextStatus, OrderActionsProvider, previousStatus, useOrderActions } from "./order-actions";
+import { allowedNextStatus, OrderActionsProvider, previousStatus, useOrderActions } from "./order-actions";
 import { adminNotifyStep } from "../notify";
 import { NotifyAdminButton } from "./notify-admin";
 import { PrescriptionTable } from "./prescription";
@@ -109,7 +109,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
   const f = useFormat();
   const actions = useOrderActions();
   const { row, order } = data;
-  const next = nextStatus(row.status);
+  const next = allowedNextStatus(row.status, isSuperAdmin);
   const back = isSuperAdmin ? previousStatus(row.status) : null;
   const readyHref = useReadyWhatsAppHref();
   const whatsapp = row.status === "in_store" ? readyHref(row) : null;
@@ -223,6 +223,7 @@ function Detail({ data, isSuperAdmin }: { data: OrderDetailData; isSuperAdmin: b
       >
         <div className="pt-2" data-testid="order-status">
           <StatusBadge status={row.status} />
+          {!isSuperAdmin && row.status === "in_workshop" && <p className="mt-2 text-sm text-muted-foreground">{t("detail.atLab")}</p>}
         </div>
       </PageHeader>
 

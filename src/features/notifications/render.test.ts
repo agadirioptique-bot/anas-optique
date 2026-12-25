@@ -51,6 +51,18 @@ describe("notificationView", () => {
     expect(notificationView(row("recurring_charges_pending", { created: 2, count: 4 }), t, status, now).body).toBe('recurring_charges_pending.body|{"created":2,"count":4}');
   });
 
+  it("lab alerts → the lab's page; order_ready → the order, with who sent it", () => {
+    const params = { order_id: "o3", display_number: "CNT-00832", store_name: "Centre", by: "Karim" };
+    for (const kind of ["lab_order_received", "lab_order_cancelled"]) {
+      const v = notificationView(row(kind, params), t, status, now);
+      expect(v.href).toBe("/workshop");
+      expect(v.body).toBe(`${kind}.body|{"number":"CNT-00832","store":"Centre"}`);
+    }
+    const ready = notificationView(row("order_ready", params), t, status, now);
+    expect(ready.href).toBe("/orders/o3");
+    expect(ready.body).toBe('order_ready.body|{"number":"CNT-00832","store":"Centre","by":"Karim"}');
+  });
+
   it("unknown kinds fall back to the stored link", () => {
     expect(notificationView(row("something_new", {}, "/somewhere"), t, status, now)).toEqual({
       kind: "unknown",

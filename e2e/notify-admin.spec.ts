@@ -151,12 +151,12 @@ test("secretary: prompt after a new order, then after « Arrivée en succursale 
   await expect(page.getByTestId("notify-admin")).toBeVisible();
   await page.getByTestId("notify-admin-later").click();
 
-  // Up to "Préparée" through the secretary's own RPCs, then « Arrivée en succursale » in the app.
+  // Up to "Préparée" through the RPCs (the secretary sends it, the admin marks it ready), then « Arrivée en succursale » in the app.
   const secretary = await db("secretary");
   const { data: row } = await secretary.from("order_overview").select("id").eq("display_number", number).single();
   orderId = row!.id!;
   for (const to of ["in_workshop", "prepared"] as const) {
-    const { error } = await secretary.rpc("change_order_status", { p_order_id: orderId, p_to_status: to });
+    const { error } = await (to === "prepared" ? await db("admin") : secretary).rpc("change_order_status", { p_order_id: orderId, p_to_status: to });
     expect(error).toBeNull();
   }
   await page.goto(`/fr/orders/${orderId}`);

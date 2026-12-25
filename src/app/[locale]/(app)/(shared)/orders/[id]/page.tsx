@@ -3,7 +3,7 @@ import { z } from "zod";
 import { EmptyState } from "@/components/shared/page";
 import { pageMetadata } from "@/components/shared/placeholder-page";
 import { Button } from "@/components/ui/button";
-import { requireUser, userPage } from "@/features/auth/guards";
+import { requireUser, staffPage } from "@/features/auth/guards";
 import { OrderDetail } from "@/features/orders/components/order-detail";
 import { getOrderDetail } from "@/features/orders/detail";
 import { getOrderReference } from "@/features/orders/queries";
@@ -11,7 +11,7 @@ import { Link } from "@/i18n/navigation";
 
 export const generateMetadata = pageMetadata("orderDetail");
 
-export default userPage(async function Page({ params }: PageProps<"/[locale]/orders/[id]">) {
+export default staffPage(async function Page({ params }: PageProps<"/[locale]/orders/[id]">) {
   const { id } = await params;
   const user = await requireUser();
   const [data, reference] = await Promise.all([z.uuid().safeParse(id).success ? getOrderDetail(id) : null, getOrderReference()]);

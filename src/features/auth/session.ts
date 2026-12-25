@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { canSetPassword, claimsMatchProfile } from "./claims";
-import type { SessionUser, StoreSummary } from "./types";
+import { ownLocation, type SessionUser, type StoreSummary } from "./types";
 
 /**
  * The signed-in user, or null (no session, no profile, deactivated, or a token issued before the
@@ -42,7 +42,7 @@ export async function getPasswordSetupUser(): Promise<SessionUser | null> {
   return data?.claims && canSetPassword(data.claims, Math.floor(Date.now() / 1000)) ? user : null;
 }
 
-/** Active stores and lab the user can see (secretary: only her store). RLS scopes the query too. */
+/** Active stores and lab the user can see (secretary: only her store; lab: only the lab). RLS scopes the query too. */
 export const getVisibleStores = cache(async (user: SessionUser): Promise<StoreSummary[]> => {
   const supabase = await createClient();
   const { data } = await supabase
@@ -52,5 +52,7 @@ export const getVisibleStores = cache(async (user: SessionUser): Promise<StoreSu
     .order("kind")
     .order("name");
   const stores = data ?? [];
-  return user.role === "super_admin" ? stores : stores.filter((s) => s.id === user.storeId);
+  if (user.role === "super_admin") return stores;
+  const own = ownLocation(user, stores);
+  return own ? [own] : [];
 });

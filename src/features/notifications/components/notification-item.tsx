@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarClock, Copy, PackageMinus, Star, Timer, Users } from "lucide-react";
+import { Ban, Bell, CalendarClock, Copy, Glasses, PackageCheck, PackageMinus, Star, Timer, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/lib/use-format";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,9 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   order_stuck: Timer,
   duplicate_slip_blocked: Copy,
   recurring_charges_pending: CalendarClock,
+  lab_order_received: Glasses,
+  lab_order_cancelled: Ban,
+  order_ready: PackageCheck,
   unknown: Bell,
 };
 
@@ -22,6 +25,9 @@ const TONES: Partial<Record<NotificationKind, string>> = {
   order_stuck: "bg-destructive/10 text-destructive",
   duplicate_slip_blocked: "bg-attention/10 text-attention-text",
   recurring_charges_pending: "bg-attention/10 text-attention-text",
+  lab_order_received: "bg-accent text-accent-foreground",
+  lab_order_cancelled: "bg-destructive/10 text-destructive",
+  order_ready: "bg-success/10 text-success-text",
   client_became_loyal: "bg-success/10 text-success-text",
   clients_became_loyal: "bg-success/10 text-success-text",
 };

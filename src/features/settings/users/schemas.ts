@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { emailField } from "@/features/auth/schemas";
 import { normalizePhone } from "@/lib/phone";
-import { ROLES } from "@/lib/permissions";
+import { ROLES, roleNeedsStore } from "@/lib/permissions";
 
 const role = z.enum(ROLES);
 const storeId = z.uuid().nullable();
 
-/** A secretary needs a store; a super admin never has one (the database also enforces both). */
+/** A secretary needs a store; a super admin and the lab never have one (the database also enforces both). */
 function storeMatchesRole<T extends { role: (typeof ROLES)[number]; storeId: string | null }>(v: T) {
-  return v.role === "super_admin" || v.storeId !== null;
+  return !roleNeedsStore(v.role) || v.storeId !== null;
 }
 
 export const inviteUserSchema = z
@@ -19,7 +19,7 @@ export const inviteUserSchema = z
     storeId,
   })
   .refine(storeMatchesRole, { path: ["storeId"], message: "store_required" })
-  .transform((v) => ({ ...v, storeId: v.role === "super_admin" ? null : v.storeId }));
+  .transform((v) => ({ ...v, storeId: roleNeedsStore(v.role) ? v.storeId : null }));
 export type InviteUserInput = z.input<typeof inviteUserSchema>;
 
 export const updateUserAccessSchema = z
@@ -30,7 +30,7 @@ export const updateUserAccessSchema = z
     isActive: z.boolean(),
   })
   .refine(storeMatchesRole, { path: ["storeId"], message: "store_required" })
-  .transform((v) => ({ ...v, storeId: v.role === "super_admin" ? null : v.storeId }));
+  .transform((v) => ({ ...v, storeId: roleNeedsStore(v.role) ? v.storeId : null }));
 export type UpdateUserAccessInput = z.input<typeof updateUserAccessSchema>;
 
 export const resendInviteSchema = z.object({ userId: z.uuid() });

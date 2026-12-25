@@ -61,7 +61,7 @@ When in doubt about a screen, open the live demo (or the screenshots in `docs/ui
 - Bottom: "Collapse menu".
 
 **Top bar**
-- Store selector pill (pin icon): super admin → dropdown "All stores / each store / lab" (cookie-persisted, filters Orders / Workshop / Stock, default Dashboard filter); secretary → static pill with her store name.
+- Store selector pill (pin icon): super admin → dropdown "All stores / each store / lab" (cookie-persisted, filters Orders / Workshop / Stock, default Dashboard filter); secretary → static pill with her store name; lab account → static pill « Laboratoire » (no search, no "+ New order").
 - Search input "Search a client, an order…" with `Ctrl K` hint → command palette (clients + orders grouped, status badge on orders).
 - Right: bell with orange count badge, avatar circle with initials (menu: name, role, language FR/EN, theme, sign out).
 - (Demo-only "DEMO · Super admin" switcher is removed.)

@@ -65,9 +65,9 @@ export function NotificationsProvider({ userId, initialUnread, children }: { use
   };
 
   // The Realtime callbacks are created once; read the latest helpers through a ref.
-  const latest = useRef({ view, open, label: t("open") });
+  const latest = useRef({ view, open, label: t("open"), refresh: router.refresh });
   useEffect(() => {
-    latest.current = { view, open, label: t("open") };
+    latest.current = { view, open, label: t("open"), refresh: router.refresh };
   });
 
   useEffect(() => {
@@ -84,6 +84,8 @@ export function NotificationsProvider({ userId, initialUnread, children }: { use
           const row: NotificationRow = { id: r.id, kind: r.kind, params: (r.params as Record<string, unknown>) ?? {}, link: r.link, readAt: r.read_at, createdAt: r.created_at };
           setUnread((c) => c + 1);
           setVersion((v) => v + 1);
+          // The lab keeps its page open all day: a new or cancelled order must show up by itself.
+          if (row.kind.startsWith("lab_order_")) latest.current.refresh();
           const v = latest.current.view(row);
           toast(v.title, { description: v.body, action: { label: latest.current.label, onClick: () => void latest.current.open(row) } });
         })

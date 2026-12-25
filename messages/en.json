@@ -170,6 +170,18 @@
         "title": "Charges to approve",
         "body": "{created, plural, one {# recurring charge created} other {# recurring charges created}} · {count} pending."
       },
+      "lab_order_received": {
+        "title": "New order at the lab",
+        "body": "{number} · {store}"
+      },
+      "lab_order_cancelled": {
+        "title": "Order cancelled",
+        "body": "{number} · {store}: stop working on this order."
+      },
+      "order_ready": {
+        "title": "Order ready",
+        "body": "{number} is ready, sent to {store} by {by}."
+      },
       "unknown": {
         "title": "Notification",
         "body": "Open it to see the details."
@@ -216,7 +228,8 @@
   },
   "roles": {
     "super_admin": "Super admin",
-    "secretary": "Secretary"
+    "secretary": "Secretary",
+    "lab": "Laboratory"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -370,10 +383,22 @@
       "title": "WhatsApp messages",
       "description": "The texts that open in WhatsApp, ready to send. Nothing is sent by itself: the person taps Send.",
       "items": {
-        "confirmed": { "title": "Admin · new order confirmed", "hint": "The secretary sends it to you after « Confirm order »." },
-        "in_store": { "title": "Admin · arrived in store", "hint": "The secretary sends it to you when the order arrives in store." },
-        "delivered": { "title": "Admin · order delivered", "hint": "The secretary sends it to you right after the delivery." },
-        "client_ready": { "title": "Client · glasses ready", "hint": "« Notify on WhatsApp » button when the order is in store." }
+        "confirmed": {
+          "title": "Admin · new order confirmed",
+          "hint": "The secretary sends it to you after « Confirm order »."
+        },
+        "in_store": {
+          "title": "Admin · arrived in store",
+          "hint": "The secretary sends it to you when the order arrives in store."
+        },
+        "delivered": {
+          "title": "Admin · order delivered",
+          "hint": "The secretary sends it to you right after the delivery."
+        },
+        "client_ready": {
+          "title": "Client · glasses ready",
+          "hint": "« Notify on WhatsApp » button when the order is in store."
+        }
       },
       "vars": {
         "admin": "Admin's first name",
@@ -436,7 +461,8 @@
       "whatsappPlaceholder": "06 12 34 56 78",
       "whatsappHint": "Secretaries use it to notify you on WhatsApp (order confirmed, arrived in store, delivered).",
       "whatsappSaved": "{name}'s WhatsApp number saved",
-      "whatsappCleared": "{name}'s WhatsApp number removed"
+      "whatsappCleared": "{name}'s WhatsApp number removed",
+      "labLocation": "Laboratory (all stores)"
     },
     "lists": {
       "title": "Dropdown lists",
@@ -668,7 +694,8 @@
       "deliver": "Deliver to the client",
       "cancel": "Cancel an order (with refund)",
       "step_back": "Go back one status",
-      "free_discount": "Give a free discount"
+      "free_discount": "Give a free discount",
+      "send_to_store": "Send a finished order to the store"
     },
     "client": {
       "read": "Look up clients",
@@ -991,7 +1018,8 @@
       "tel": "Phone"
     },
     "frameSaleTitle": "Frame-only sale",
-    "frameSaleBody": "Sold over the counter, without client or prescription. Paid and delivered when recorded."
+    "frameSaleBody": "Sold over the counter, without client or prescription. Paid and delivered when recorded.",
+    "atLab": "At the lab: it will mark the order “Prepared” when sending it."
   },
   "collect": {
     "title": "Collect the balance",
@@ -1631,7 +1659,24 @@
     "late": "Late",
     "empty": "Nothing in progress.",
     "emptyBody": "New confirmed orders will show up here.",
-    "emptyFilter": "No order for this filter."
+    "emptyFilter": "No order for this filter.",
+    "lab": {
+      "title": "Laboratory",
+      "description": "Orders sent by the stores, oldest first.",
+      "tabs": "View",
+      "todo": "To do",
+      "sent": "Sent",
+      "send": "Ready — send to {store}",
+      "sentToast": "{number} sent to {store}",
+      "sentToastBody": "The administrator and the store have been notified.",
+      "emptyTodo": "No order to make.",
+      "emptyTodoBody": "Orders sent by the stores will appear here.",
+      "emptySent": "No order sent in the last 30 days.",
+      "sentHint": "Orders sent in the last 30 days.",
+      "sentAt": "Sent on {date}",
+      "waiting": "Not received yet",
+      "received": "Received by the store"
+    }
   },
   "dashboard": {
     "descriptionScoped": "Revenue, charges and activity of {store}.",

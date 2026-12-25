@@ -10,6 +10,12 @@ describe("canAccessRoute", () => {
     for (const path of ADMIN_ONLY) expect(canAccessRoute("secretary", path), path).toBe(false);
   });
 
+  it("lets the lab open only its orders and its notifications", () => {
+    for (const path of ["/workshop", "/notifications"]) expect(canAccessRoute("lab", path), path).toBe(true);
+    const denied = [...SECRETARY_ALLOWED, ...ADMIN_ONLY].filter((p) => p !== "/workshop" && p !== "/notifications");
+    for (const path of denied) expect(canAccessRoute("lab", path), path).toBe(false);
+  });
+
   it("ignores a trailing slash", () => {
     expect(canAccessRoute("secretary", "/orders/")).toBe(true);
     expect(canAccessRoute("secretary", "/dashboard/")).toBe(false);
@@ -29,6 +35,10 @@ describe("visibleNav", () => {
     expect(visibleNav("secretary").map((i) => i.key)).toEqual(["orders", "clients", "stock"]);
   });
 
+  it("shows the lab only the workshop", () => {
+    expect(visibleNav("lab").map((i) => i.key)).toEqual(["workshop"]);
+  });
+
   it("shows the super admin every page", () => {
     expect(visibleNav("super_admin")).toEqual(NAV_ITEMS);
   });
@@ -38,14 +48,16 @@ describe("homePath", () => {
   it("sends each role to its home", () => {
     expect(homePath("super_admin")).toBe("/dashboard");
     expect(homePath("secretary")).toBe("/orders");
+    expect(homePath("lab")).toBe("/workshop");
     expect(homePath(null)).toBe("/login");
   });
 });
 
 describe("isAppRole", () => {
-  it("accepts only the two roles", () => {
+  it("accepts only the known roles", () => {
     expect(isAppRole("secretary")).toBe(true);
     expect(isAppRole("super_admin")).toBe(true);
+    expect(isAppRole("lab")).toBe(true);
     expect(isAppRole("admin")).toBe(false);
     expect(isAppRole(undefined)).toBe(false);
   });

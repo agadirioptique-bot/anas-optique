@@ -16,6 +16,11 @@ describe("inviteUserSchema", () => {
     expect(ok.storeId).toBeNull();
   });
 
+  it("drops the store of a lab account", () => {
+    expect(inviteUserSchema.parse({ fullName: "Karim Labo", email: "labo@example.ma", role: "lab", storeId: STORE }).storeId).toBeNull();
+    expect(updateUserAccessSchema.parse({ userId: USER, role: "lab", storeId: null, isActive: true }).storeId).toBeNull();
+  });
+
   it("rejects bad input", () => {
     expect(inviteUserSchema.safeParse({ fullName: "A", email: "x@example.ma", role: "secretary", storeId: STORE }).success).toBe(false);
     expect(inviteUserSchema.safeParse({ fullName: "Salma", email: "not-an-email", role: "secretary", storeId: STORE }).success).toBe(false);

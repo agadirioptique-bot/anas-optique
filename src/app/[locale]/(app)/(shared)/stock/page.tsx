@@ -1,5 +1,5 @@
 import { pageMetadata } from "@/components/shared/placeholder-page";
-import { requireUser, userPage } from "@/features/auth/guards";
+import { requireUser, staffPage } from "@/features/auth/guards";
 import { getVisibleStores } from "@/features/auth/session";
 import { getActiveStore } from "@/features/shell/store-scope";
 import { StockPage } from "@/features/stock/components/stock-page";
@@ -8,7 +8,7 @@ import { stockSearchSchema } from "@/features/stock/schemas";
 
 export const generateMetadata = pageMetadata("stock");
 
-export default userPage(async function Page({ searchParams }: PageProps<"/[locale]/stock">) {
+export default staffPage(async function Page({ searchParams }: PageProps<"/[locale]/stock">) {
   const user = await requireUser();
   const isSuperAdmin = user.role === "super_admin";
   const { location } = stockSearchSchema.parse(await searchParams);

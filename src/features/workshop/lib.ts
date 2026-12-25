@@ -6,7 +6,7 @@ export type QueueStatus = (typeof QUEUE)[number];
 
 export type StuckDays = Partial<Record<OrderStatus, number>>;
 
-interface Timed {
+export interface Timed {
   status: OrderStatus;
   createdAt: string;
   statusSince: string;
@@ -54,4 +54,12 @@ export function workshopSummary(orders: Timed[], stuckDays: StuckDays, now: Date
     if (isLate(o, stuckDays, now)) late += 1;
   }
   return { total: orders.length, averageAge: orders.length ? Math.round(ages / orders.length) : 0, late, byStatus };
+}
+
+/** The lab's two lists: to make (longest at the lab first) and sent back to the store (latest first). */
+export function splitLabOrders<T extends { status: OrderStatus; statusSince: string; sentAt: string | null }>(orders: T[]): { todo: T[]; sent: T[] } {
+  return {
+    todo: orders.filter((o) => o.status === "in_workshop").toSorted((a, b) => a.statusSince.localeCompare(b.statusSince)),
+    sent: orders.filter((o) => o.status !== "in_workshop").toSorted((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? "")),
+  };
 }

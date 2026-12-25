@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { BrandName, LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
-import { homePath } from "@/lib/permissions";
+import { canAccessRoute, homePath } from "@/lib/permissions";
 import { LocationSelector } from "./location-selector";
 import { NotificationBell } from "./notification-bell";
 import { useShell } from "./shell-context";
@@ -15,6 +15,8 @@ import { UserMenu } from "./user-menu";
 export function Topbar() {
   const t = useTranslations();
   const { user } = useShell();
+  // The search finds clients and orders: nothing the lab may open.
+  const canSearch = canAccessRoute(user.role, "/orders");
   const openPalette = () => usePalette.getState().setOpen(true);
 
   return (
@@ -29,20 +31,24 @@ export function Topbar() {
           <LocationSelector className="md:w-44 lg:w-60" />
         </div>
 
-        <button
-          type="button"
-          onClick={openPalette}
-          className="ml-1 hidden h-10 w-full max-w-sm min-w-0 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 md:flex"
-        >
-          <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 truncate text-left">{t("shell.search")}</span>
-          <kbd className="hidden rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[11px] lg:inline">{t("palette.shortcut")}</kbd>
-        </button>
+        {canSearch && (
+          <button
+            type="button"
+            onClick={openPalette}
+            className="ml-1 hidden h-10 w-full max-w-sm min-w-0 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 md:flex"
+          >
+            <Search className="size-4" aria-hidden="true" />
+            <span className="flex-1 truncate text-left">{t("shell.search")}</span>
+            <kbd className="hidden rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[11px] lg:inline">{t("palette.shortcut")}</kbd>
+          </button>
+        )}
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Button variant="ghost" size="icon" className="rounded-full md:hidden" onClick={openPalette} aria-label={t("shell.searchShort")}>
-            <Search className="size-5" />
-          </Button>
+          {canSearch && (
+            <Button variant="ghost" size="icon" className="rounded-full md:hidden" onClick={openPalette} aria-label={t("shell.searchShort")}>
+              <Search className="size-5" />
+            </Button>
+          )}
           <NotificationBell />
           <UserMenu />
         </div>

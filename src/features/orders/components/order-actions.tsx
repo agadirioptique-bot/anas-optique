@@ -31,6 +31,12 @@ export function nextStatus(status: OrderStatus): FlowStatus | null {
   return i >= 0 && i < ORDER_FLOW.length - 1 ? ORDER_FLOW[i + 1] : null;
 }
 
+/** The step this user may take: « Préparée » belongs to the lab and the super admin (SPEC §6, checked by the database). */
+export function allowedNextStatus(status: OrderStatus, isSuperAdmin: boolean): FlowStatus | null {
+  const next = nextStatus(status);
+  return next === "prepared" && !isSuperAdmin ? null : next;
+}
+
 export function previousStatus(status: OrderStatus): FlowStatus | null {
   const i = ORDER_FLOW.indexOf(status as (typeof ORDER_FLOW)[number]);
   return i > 0 && status !== "delivered" ? ORDER_FLOW[i - 1] : null;
