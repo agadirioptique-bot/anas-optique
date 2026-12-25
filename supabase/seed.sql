@@ -122,6 +122,9 @@ from (values
   ('order.cancel'), ('order.step_back'), ('order.free_discount'),
   ('client.set_discount'),
   ('stock.transfer'), ('stock.damage'), ('stock.adjust'),
-  ('costs.read'), ('settings.manage'), ('users.manage')
+  ('costs.read'), ('settings.manage'), ('users.manage'), ('order.send_to_store')
 ) as p (permission)
+union all
+select 'lab', p.permission
+from (values ('page.workshop'), ('page.notifications'), ('order.send_to_store')) as p (permission)
 on conflict (role, permission) do nothing;
