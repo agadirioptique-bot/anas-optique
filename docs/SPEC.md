@@ -10,7 +10,7 @@
 A multi-store ERP + BI web app for one optician business in Morocco:
 
 - **N stores ("succursales")** + **1 lab** (stock location, where glasses are prepared).
-- Two roles: **super_admin** (the optician, sees everything) and **secretary** (front desk, one store).
+- Three roles: **super_admin** (the optician, sees everything), **secretary** (front desk, one store) and **lab** (« Laboratoire », the person in charge of the lab, since 2026-12-25).
 - Replaces a paper order slip ("bon") per client. The paper slip number stays the reference.
 - Cash-based finance model: **NET = CA − approved charges**. No per-order margin, no cost of goods.
 - Languages: **French (default) + English**. Currency: **DH (MAD)**. Time zone: **Africa/Casablanca**.
@@ -53,10 +53,13 @@ Rules:
 | Set a client discount / free discount on order | ❌ | ✅ |
 | Stock: transfers, damage, adjustments | ❌ (read only, own store, quantities only) | ✅ |
 | Settings, users, dashboard, workshop, purchasing, charges | ❌ | ✅ |
+| Mark an order *Préparée* (since 2026-12-25) | ❌ | ✅ |
+
+**Lab account** (`lab`, decided 2026-12-25): pages Workshop (its own version, §8) and Notifications, nothing else. Sees the orders sent to the lab by every store — number, store, prescription, measures, lenses, treatments, frame — **never the client (name, phone) nor any amount**, and sends a finished pair back to its store (`lab_send_order`). No order creation, payment, stock, client, search. No store on the profile (there is one lab).
 
 - Permissions are stored in table `role_permissions(role, permission)` seeded with the matrix above. v1 has **no UI** to edit roles; the table exists so custom roles can be added later.
 - Secretary visiting a forbidden route sees the **Access denied** page (see DESIGN.md).
-- A secretary account belongs to exactly **one** store. Deactivated users cannot sign in.
+- A secretary account belongs to exactly **one** store; super admin and lab accounts have none. Deactivated users cannot sign in.
 
 ---
 
@@ -299,7 +302,9 @@ All are `security definer`, `set search_path = ''`, check `auth_role()` / `auth_
 |---|---|---|
 | `create_order(payload jsonb)` | secretary (own store), super admin | Validates prescription, slip number uniqueness, stock ≥ qty for each item (lock rows), total ≥ frame_revenue, discount rules, **lens type required when the order has a frame — the shop's or the client's own** (`OPTICOR:LENS_TYPE_REQUIRED`, decided 2026-12-01; prescription stays optional); inserts order, items, treatments, first payment (deposit, may be 0), stock movements (`sale`), status history; returns `{ order_id, display_number }`. On duplicate slip: returns `{ error: 'DUPLICATE_SLIP', existing: {display, client, date} }` **and** notifies super admins (do not raise, so the notification is kept). |
 | `create_frame_sale(payload jsonb)` | secretary (own store), super admin | « Monture seule » (2026-12-12): `{store_id, items, total, method_id}`. Exactly one frame (qty 1) + optional contact lenses / accessories, active categories, price = today's sale price (`OPTICOR:FRAME_RULE`, `INVALID_INPUT`); total ≥ items (`TOTAL_BELOW_ITEMS`); stock (`NO_STOCK`). Inserts an order `kind = 'frame_sale'` **without client**, booklet `V` with the store's next number (advisory lock), status `delivered` at once, `frame_revenue = total`, items + `sale` stock movements, one payment of the total, history `null → delivered`; returns `{ order_id, display_number }`. Cancelled like any order (`cancel_order`: stock back, optional refund). |
-| `change_order_status(order_id, to_status)` | secretary (own store), super admin | Allowed moves: forward one step, or back one step (super admin only; down to `confirmed`, never *from* `delivered`). `delivered` only if balance = 0. Writes history. Triggers loyalty check on delivered. |
+| `lab_orders()` | lab, super admin | Orders `in_workshop`, plus those sent back in the last 30 days, without client nor amount: the lab's only way to read orders. |
+| `lab_send_order(order_id)` | lab, super admin | « Prête — envoyer à la succursale »: `in_workshop` → `prepared` only. |
+| `change_order_status(order_id, to_status)` | secretary (own store), super admin | Allowed moves: forward one step (**to `prepared`: super admin only** since 2026-12-25, the lab uses `lab_send_order`), or back one step (super admin only; down to `confirmed`, never *from* `delivered`). `delivered` only if balance = 0. Writes history. Triggers loyalty check on delivered. |
 | `add_payment(order_id, amount, method_id)` | both | amount > 0 and ≤ balance. |
 | `deliver_order(order_id, final_payment jsonb null)` | both | Optional final payment + status delivered in one transaction. |
 | `cancel_order(order_id, reason_id, note, refund_amount, refund_method_id, return_stock = true)` | super admin | Allowed from any status except `cancelled` (delivered included). Status cancelled, `sale_cancel` stock movements (frame/items back), optional refund as negative payment (≤ paid). Never delete. A **delivered** order puts its items back only when `return_stock` (the client brought the glasses back); before delivery they always go back (decided 2026-12-01). |
@@ -319,7 +324,8 @@ Triggers:
 - `stores`: block prefix change if orders exist; auto-create `charge_locations` row on insert.
 - Loyalty: after an order becomes `delivered`, count the client's delivered orders across **all stores**; when it reaches `loyalty_threshold` and `is_loyal = false` → set `is_loyal`, `loyal_since`, notify super admins + secretaries of that order's store (once).
 - Low stock: after a stock movement, if the level crosses **down** to ≤ `low_stock_min` → notify super admins + that store.
-- Stale alerts read themselves (2026-12-01): `order_stuck` when the order leaves that status (or is cancelled); `low_stock` when the level goes back above the minimum, or the threshold is removed or lowered below the level.
+- Lab (2026-12-25, `private.orders_notify_lab`): an order entering `in_workshop` → `lab_order_received`; `in_workshop` → `prepared` → `order_ready`; `in_workshop` → `cancelled` → `lab_order_cancelled`. Never to the person who made the change.
+- Stale alerts read themselves (2026-12-01): `lab_order_received` when the order leaves the lab; `order_stuck` when the order leaves that status (or is cancelled); `low_stock` when the level goes back above the minimum, or the threshold is removed or lowered below the level.
 - Audit triggers (5.5).
 
 ---
@@ -336,7 +342,8 @@ Triggers:
   - `product_types`, `product_categories`, `settings_list_items`, `custom_fields`, `app_settings` (non-sensitive keys): select.
   - `stock_levels` / `stock_movements`: select own store only.
   - `notifications`: select/update own rows.
-  - **No access at all**: `suppliers`, `purchases`, `purchase_lines`, `supplier_payments`, `charges`, `recurring_charges`, `charge_locations`, `audit_log`, `transfers`, `category_thresholds` (write).
+  - **No access at all** (secretary): `suppliers`, `purchases`, `purchase_lines`, `supplier_payments`, `charges`, `recurring_charges`, `charge_locations`, `audit_log`, `transfers`, `category_thresholds` (write).
+- `lab` (2026-12-25): denied by default. Policies and RPCs open to "any active user" now use `is_store_staff()` / `private.require_role()` = super admin or secretary. The lab selects only its own profile and notifications, active stores (names) and the non-sensitive reference tables (`settings_list_items`, `custom_fields`, `app_settings`, `role_permissions`); **no select on `orders`** (RLS filters rows, not columns), `clients`, `product_categories` (sale prices) or any ledger. Checked in `tests/db/lab.test.ts`.
 - **Ledger tables are RPC-only, also for the super admin** (decided in phase 4): `orders`, `order_items`, `order_treatments`, `order_status_history`, `payments`, `stock_movements`, `transfers`, `transfer_lines`, `purchases`, `purchase_lines`, `supplier_payments`, `audit_log` have select policies only. The super admin writes configuration tables directly (stores, products, lists, custom fields, settings, thresholds, suppliers, charge locations, charges, recurring charges); charges are never hard-deleted.
 - Clients: column grants — `authenticated` may insert/update only `full_name, phone_e164, has_whatsapp, notes`; discount fields via `set/clear_client_discount`, loyalty via trigger. Notifications: update of `read_at` only. `anon` has no table privileges.
 - Storage `private/prescriptions/{order_id}/…`: read + upload when the caller can see that order (orders RLS), delete super admin only.
@@ -373,6 +380,8 @@ Keep the demo's look, layout and interactions (see DESIGN.md). Behaviour changes
 **Stock**: location tabs (secretary: only her store, no tabs), KPI strip (tracked categories, items in stock, below threshold — **no money value**), search + product type chips + "Low stock only", table: category, type, quantity pill (red < min, amber = min), threshold (super admin edits it inline). Row click / history icon opens the movement history drawer for **both roles** (secretary: her store; kind, ±qty, level after, date, user, order N°). Super admin row actions: adjust (count), damage, transfer; header button "Transfers" (history + new transfer).
 
 **Workshop** (super admin): same as demo (summary strip, filter chips, cards with prescription + main action). Shows frame category or "Monture du client", lens type + treatments.
+
+**Laboratoire** (lab account, same route `/workshop`, 2026-12-25): two tabs — « À faire » (orders at the lab, the longest there first, late ones in red after `stuck_order_days.in_workshop`) and « Envoyées » (last 30 days, « Pas encore reçue » until the store marks *En succursale*). One button per card: « Prête — envoyer à {succursale} ». The list refreshes by itself when an order arrives or is cancelled (Realtime), and every minute in case Realtime missed it. No search, no « Nouvelle commande ».
 
 **Purchasing** (super admin): tabs *Purchases* / *Suppliers*. New purchase: supplier, "Reçu à" (store/lab), date, supplier ref, lines (stock: category + unit price + qty → line total; lens: description + amount), total auto; payment now: 100 % / 30 % / 50 % / custom / nothing. Table columns: date, supplier, received at, total, paid, remaining (badge), actions (add payment, view). Suppliers tab: CRUD + balance owed per supplier.
 
@@ -446,6 +455,8 @@ Implement KPIs as SQL functions (`kpi_summary(from, to, store_id)`, `kpi_timeser
 | `order_stuck` | super admins + secretaries of that store |
 | `duplicate_slip_blocked` | super admins |
 | `recurring_charges_pending` | super admins |
+| `order_ready` (sent back by the lab: number, store, who) | super admins + secretaries of that store |
+| `lab_order_received`, `lab_order_cancelled` | lab accounts |
 
 Bell shows unread count; list page `/notifications`; clicking marks read and navigates to `link`. Alerts whose problem is gone are marked read by the database (§6 Triggers).
 
@@ -574,6 +585,13 @@ Secretary → admin WhatsApp (2026-11-13):
 - `profiles.whatsapp_e164` (E.164, optional), set only by a super admin through `set_user_whatsapp(user, phone | null)` in Settings › Users (super admin rows, his own included).
 - Secretaries read the numbers only through `admin_contacts()` (any role, security definer): active super admins with a number, never the caller, and only id, name and number. Profiles stay unreadable to secretaries otherwise. Both RPCs are classified in `tests/db/security.test.ts` (advisor 0029, accepted like the others).
 - Free `wa.me` links (no WhatsApp Business API): the secretary sends the message herself. Messages are translated (`notifyAdmin.messages.*`) in her language.
+
+Lab account (2026-12-25, migration `lab_role`):
+- One button: the lab's « Prête — envoyer » sets `prepared`, which now means *ready and sent back*; the store confirms with « Arrivée en succursale » (then the client's WhatsApp prompt, as before). No extra « en route » status.
+- The lab sees the order number, not the client. The admin gets one notification per pair sent; everything else is in the order history (name + time).
+- A secretary sends to the lab and confirms the arrival, but can no longer mark *Préparée*. Until a lab account exists the super admin does it from Workshop.
+- Sent by mistake → the super admin steps the order back; it returns to « À faire » and the lab is notified again.
+- Lab badge = pairs to make. `role::text` is compared in SQL so that the enum value and its first uses fit in one transaction (single prod script).
 
 ## 12. Import historique (Excel 2021–2023, decided 2026-11-17, revised 2026-12-03)
 

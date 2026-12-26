@@ -170,6 +170,18 @@
         "title": "Charges à approuver",
         "body": "{created, plural, one {# charge récurrente créée} other {# charges récurrentes créées}} · {count} en attente."
       },
+      "lab_order_received": {
+        "title": "Nouvelle commande au laboratoire",
+        "body": "{number} · {store}"
+      },
+      "lab_order_cancelled": {
+        "title": "Commande annulée",
+        "body": "{number} · {store} : arrêtez le travail sur cette commande."
+      },
+      "order_ready": {
+        "title": "Commande prête",
+        "body": "{number} est prête, envoyée à {store} par {by}."
+      },
       "unknown": {
         "title": "Notification",
         "body": "Ouvrez-la pour voir le détail."
@@ -216,7 +228,8 @@
   },
   "roles": {
     "super_admin": "Super admin",
-    "secretary": "Secrétaire"
+    "secretary": "Secrétaire",
+    "lab": "Laboratoire"
   },
   "auth": {
     "loginTitle": "Connexion",
@@ -370,10 +383,22 @@
       "title": "Messages WhatsApp",
       "description": "Les textes qui s'ouvrent dans WhatsApp, prêts à envoyer. Rien ne part tout seul : la personne appuie sur Envoyer.",
       "items": {
-        "confirmed": { "title": "Admin · nouvelle commande confirmée", "hint": "La secrétaire vous l'envoie après « Valider la commande »." },
-        "in_store": { "title": "Admin · arrivée en succursale", "hint": "La secrétaire vous l'envoie quand la commande arrive en succursale." },
-        "delivered": { "title": "Admin · commande livrée", "hint": "La secrétaire vous l'envoie juste après la livraison." },
-        "client_ready": { "title": "Client · lunettes prêtes", "hint": "Bouton « Prévenir sur WhatsApp » quand la commande est en succursale." }
+        "confirmed": {
+          "title": "Admin · nouvelle commande confirmée",
+          "hint": "La secrétaire vous l'envoie après « Valider la commande »."
+        },
+        "in_store": {
+          "title": "Admin · arrivée en succursale",
+          "hint": "La secrétaire vous l'envoie quand la commande arrive en succursale."
+        },
+        "delivered": {
+          "title": "Admin · commande livrée",
+          "hint": "La secrétaire vous l'envoie juste après la livraison."
+        },
+        "client_ready": {
+          "title": "Client · lunettes prêtes",
+          "hint": "Bouton « Prévenir sur WhatsApp » quand la commande est en succursale."
+        }
       },
       "vars": {
         "admin": "Prénom de l'admin",
@@ -436,7 +461,8 @@
       "whatsappPlaceholder": "06 12 34 56 78",
       "whatsappHint": "Les secrétaires l'utilisent pour vous prévenir sur WhatsApp (commande confirmée, arrivée en succursale, livrée).",
       "whatsappSaved": "Numéro WhatsApp de {name} enregistré",
-      "whatsappCleared": "Numéro WhatsApp de {name} retiré"
+      "whatsappCleared": "Numéro WhatsApp de {name} retiré",
+      "labLocation": "Laboratoire (toutes les succursales)"
     },
     "lists": {
       "title": "Listes déroulantes",
@@ -668,7 +694,8 @@
       "deliver": "Livrer au client",
       "cancel": "Annuler une commande (avec remboursement)",
       "step_back": "Revenir au statut précédent",
-      "free_discount": "Accorder une remise libre"
+      "free_discount": "Accorder une remise libre",
+      "send_to_store": "Envoyer une commande prête à la succursale"
     },
     "client": {
       "read": "Consulter les clients",
@@ -991,7 +1018,8 @@
       "tel": "Téléphone"
     },
     "frameSaleTitle": "Vente monture seule",
-    "frameSaleBody": "Vendue au comptoir, sans client ni ordonnance. Payée et livrée à l’enregistrement."
+    "frameSaleBody": "Vendue au comptoir, sans client ni ordonnance. Payée et livrée à l’enregistrement.",
+    "atLab": "Au laboratoire : il marquera la commande « Préparée » quand il l'enverra."
   },
   "collect": {
     "title": "Encaisser le reste",
@@ -1631,7 +1659,24 @@
     "late": "En retard",
     "empty": "Aucune paire en cours.",
     "emptyBody": "Les nouvelles commandes confirmées apparaîtront ici.",
-    "emptyFilter": "Aucune commande pour ce filtre."
+    "emptyFilter": "Aucune commande pour ce filtre.",
+    "lab": {
+      "title": "Laboratoire",
+      "description": "Les commandes envoyées par les succursales, les plus anciennes en premier.",
+      "tabs": "Affichage",
+      "todo": "À faire",
+      "sent": "Envoyées",
+      "send": "Prête — envoyer à {store}",
+      "sentToast": "{number} envoyée à {store}",
+      "sentToastBody": "L'administrateur et la succursale sont prévenus.",
+      "emptyTodo": "Aucune commande à faire.",
+      "emptyTodoBody": "Les commandes envoyées par les succursales apparaîtront ici.",
+      "emptySent": "Aucune commande envoyée ces 30 derniers jours.",
+      "sentHint": "Les commandes envoyées ces 30 derniers jours.",
+      "sentAt": "Envoyée le {date}",
+      "waiting": "Pas encore reçue",
+      "received": "Reçue par la succursale"
+    }
   },
   "dashboard": {
     "descriptionScoped": "Chiffre d'affaires, charges et activité de {store}.",

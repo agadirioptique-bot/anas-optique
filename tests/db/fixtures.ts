@@ -25,6 +25,7 @@ const TEST_STORES = [
 const TEST_USERS = {
   secretary: { email: "opticor-test-secretary@example.com", fullName: "Test Secrétaire", role: "secretary" as const },
   admin: { email: "opticor-test-admin@example.com", fullName: "Test Super Admin", role: "super_admin" as const },
+  lab: { email: "opticor-test-lab@example.com", fullName: "Test Laboratoire", role: "lab" as const },
 };
 
 export interface Fixtures {
@@ -32,6 +33,8 @@ export interface Fixtures {
   service: Db;
   admin: Db;
   secretary: Db;
+  /** Lab account: signed in on first use (lab.test.ts only). */
+  signInLab(): Promise<{ lab: Db; labId: string }>;
   adminId: string;
   secretaryId: string;
   storeA: string;
@@ -101,7 +104,7 @@ async function must(query: PromiseLike<{ error: unknown }>): Promise<void> {
 
 export async function ensureUser(
   service: Db,
-  user: { email: string; fullName: string; role: "secretary" | "super_admin" },
+  user: { email: string; fullName: string; role: "secretary" | "super_admin" | "lab" },
   storeId: string | null,
   password: string,
 ): Promise<string> {
@@ -203,6 +206,10 @@ export async function setupFixtures(): Promise<Fixtures> {
     service,
     admin,
     secretary,
+    async signInLab() {
+      const labId = await ensureUser(service, TEST_USERS.lab, null, password);
+      return { lab: await signIn(TEST_USERS.lab.email, password), labId };
+    },
     adminId,
     secretaryId,
     storeA,

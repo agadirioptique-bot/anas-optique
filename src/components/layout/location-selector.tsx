@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ownLocation } from "@/features/auth/types";
 import { setActiveStore } from "@/features/shell/actions";
 import { cn } from "@/lib/utils";
 import { useShell } from "./shell-context";
 
-/** Super admin: "All stores" or one store/lab. Secretary: her store as a static pill. */
+/** Super admin: "All stores" or one store/lab. Secretary: her store as a static pill. Lab account: the lab. */
 export function LocationSelector({ className }: { className?: string }) {
   const t = useTranslations();
   const { user, stores, activeStore } = useShell();
@@ -21,7 +22,7 @@ export function LocationSelector({ className }: { className?: string }) {
   const triggerId = useId();
 
   if (user.role !== "super_admin") {
-    const own = stores.find((s) => s.id === user.storeId);
+    const own = ownLocation(user, stores);
     if (!own) return null;
     return (
       <span className={cn("inline-flex h-9 items-center gap-2 rounded-full bg-accent px-3 text-sm font-medium text-accent-foreground", className)}>

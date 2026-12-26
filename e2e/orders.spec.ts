@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect as baseExpect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "../src/types/database";
 
 /**
  * Main flow against the DEV project (SPEC §8): a secretary creates an order, moves it through the
@@ -33,6 +35,17 @@ async function signIn(page: Page, who: "secretary" | "admin") {
   await page.locator("#password").fill(password);
   await page.locator("form button[type=submit]").click();
   await expect(page).toHaveURL(who === "admin" ? /\/fr\/dashboard$/ : /\/fr\/orders$/);
+}
+
+/** The pair is ready: the lab's part (e2e/lab.spec.ts), done here by the super admin through the RPC. */
+async function markPrepared(orderId: string) {
+  const db = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const signedIn = await db.auth.signInWithPassword({ email: accounts!.admin.email, password: accounts!.admin.password });
+  if (signedIn.error) throw signedIn.error;
+  const { error } = await db.rpc("change_order_status", { p_order_id: orderId, p_to_status: "prepared" });
+  if (error) throw error;
 }
 
 /** Creates an order through the wizard and returns its display number (e.g. TSA-1234567). */
@@ -102,14 +115,16 @@ test("secretary: create → workshop → prepared → in store → collect → d
   await shot(page, "board");
 
   await openOrder(page, number);
-  for (const [button, status] of [
-    ["Envoyer à l'atelier", "À l’atelier"],
-    ["Marquer comme préparée", "Préparée"],
-    ["Arrivée en succursale", "En succursale"],
-  ] as const) {
-    await page.getByTestId("next-step").filter({ hasText: button }).click();
-    await expect(page.getByTestId("order-status")).toContainText(status);
-  }
+  await page.getByTestId("next-step").filter({ hasText: "Envoyer à l'atelier" }).click();
+  await expect(page.getByTestId("order-status")).toContainText("À l’atelier");
+  // « Préparée » belongs to the lab: the secretary has no button for it.
+  await expect(page.getByText("Au laboratoire : il marquera la commande")).toBeVisible();
+  await expect(page.getByTestId("next-step")).toHaveCount(0);
+  await markPrepared(page.url().split("/").pop()!);
+  await page.reload();
+  await expect(page.getByTestId("order-status")).toContainText("Préparée");
+  await page.getByTestId("next-step").filter({ hasText: "Arrivée en succursale" }).click();
+  await expect(page.getByTestId("order-status")).toContainText("En succursale");
   // Arrived in store: the secretary is offered to tell the admin (e2e/notify-admin.spec.ts); skip it here.
   await page.getByTestId("notify-admin-later").click();
   await expect(page.getByTestId("notify-admin")).toBeHidden();

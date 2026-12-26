@@ -1,6 +1,8 @@
 import "server-only";
+import { cache } from "react";
 import { eyesFromRow, type EyePrescription } from "@/features/orders/lib/prescription";
 import { toOrderRow, type OrderRow } from "@/features/orders/queries";
+import type { OrderStatus } from "@/lib/orders";
 import { createClient } from "@/lib/supabase/server";
 import { QUEUE } from "./lib";
 
@@ -9,12 +11,8 @@ interface Labeled {
   label_en: string;
 }
 
-/**
- * One card of the workshop queue: the order, its prescription and what to make.
- * Only app orders reach the queue (the Excel history is delivered), so the date is always known.
- */
-export interface WorkshopOrder extends Omit<OrderRow, "createdAt"> {
-  createdAt: string;
+/** What to make: read by the workshop and by the lab. */
+export interface GlassesSpec {
   rx: { od: EyePrescription; og: EyePrescription };
   lensType: Labeled | null;
   treatments: Labeled[];
@@ -22,6 +20,28 @@ export interface WorkshopOrder extends Omit<OrderRow, "createdAt"> {
   epRe: number | null;
   epLe: number | null;
   fittingHeight: number | null;
+  ownFrame: boolean;
+  frameName: string | null;
+}
+
+/**
+ * One card of the workshop queue: the order, its prescription and what to make.
+ * Only app orders reach the queue (the Excel history is delivered), so the date is always known.
+ */
+export interface WorkshopOrder extends Omit<OrderRow, "createdAt" | "ownFrame" | "frameName">, GlassesSpec {
+  createdAt: string;
+}
+
+/** An order as the lab sees it: no client, no phone, no amount (`lab_orders`, SPEC §7). */
+export interface LabOrder extends GlassesSpec {
+  id: string;
+  displayNumber: string;
+  storeName: string;
+  status: OrderStatus;
+  createdAt: string;
+  statusSince: string;
+  /** When it was sent back to its store; null while it is still to make. */
+  sentAt: string | null;
 }
 
 const OVERVIEW =
@@ -75,3 +95,30 @@ export async function getWorkshopBadgeCount(storeId: string | null): Promise<num
   const { count } = await query;
   return count ?? 0;
 }
+
+/**
+ * Lab account: orders at the lab and those sent back in the last 30 days. Cached per request (page + sidebar badge).
+ */
+export const getLabOrders = cache(async (): Promise<LabOrder[]> => {
+  const { data, error } = await (await createClient()).rpc("lab_orders");
+  if (error) throw new Error("lab_orders failed");
+  // Generated types don't mark the columns of a function result nullable; most of these are.
+  return data.map((o) => ({
+    id: o.id,
+    displayNumber: o.display_number,
+    storeName: o.store_name,
+    status: o.status,
+    createdAt: o.created_at,
+    statusSince: o.status_since,
+    sentAt: o.sent_at as string | null,
+    rx: eyesFromRow(o),
+    lensType: o.lens_type as unknown as Labeled | null,
+    treatments: o.treatments as unknown as Labeled[],
+    lensDetails: o.lens_details as string | null,
+    epRe: o.ep_re as number | null,
+    epLe: o.ep_le as number | null,
+    fittingHeight: o.fitting_height as number | null,
+    ownFrame: o.client_own_frame,
+    frameName: o.frame_name as string | null,
+  }));
+});

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Link, usePathname } from "@/i18n/navigation";
-import { isNavActive, visibleNav } from "@/lib/permissions";
+import { canAccessRoute, isNavActive, visibleNav } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { LocationSelector } from "./location-selector";
 import { NAV_ICONS, useNavBadges } from "./nav-config";
@@ -63,16 +63,18 @@ export function MobileNav() {
       >
         <div className="mx-auto flex max-w-lg items-stretch">
           {left.map(renderItem)}
-          <div className={SLOT}>
-            <Link
-              href="/orders/new"
-              aria-label={t("newOrder")}
-              className="-mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lift ring-4 ring-background transition-transform active:scale-95"
-            >
-              <Plus className="size-7" aria-hidden="true" />
-            </Link>
-            <span className="text-primary">{t("newOrderShort")}</span>
-          </div>
+          {canAccessRoute(user.role, "/orders/new") && (
+            <div className={SLOT}>
+              <Link
+                href="/orders/new"
+                aria-label={t("newOrder")}
+                className="-mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lift ring-4 ring-background transition-transform active:scale-95"
+              >
+                <Plus className="size-7" aria-hidden="true" />
+              </Link>
+              <span className="text-primary">{t("newOrderShort")}</span>
+            </div>
+          )}
           {right.map(renderItem)}
           {overflow ? (
             <button type="button" onClick={() => setMoreOpen(true)} className={cn(SLOT, "text-muted-foreground")}>

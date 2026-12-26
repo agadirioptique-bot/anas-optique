@@ -43,6 +43,12 @@ const SUPER_ADMIN_ONLY: Record<string, Call> = {
   set_user_whatsapp: (f) => ({ p_user_id: f.adminId, p_phone: "+212600000000" }),
 };
 
+/** SECURITY DEFINER, `private.require_lab()` → lab account or super admin; a secretary gets OPTICOR:FORBIDDEN (tests/db/lab.test.ts). */
+const LAB: Record<string, Call> = {
+  lab_orders: () => ({}),
+  lab_send_order: (_, c) => ({ p_order_id: c.orderB }),
+};
+
 /** SECURITY DEFINER, `private.require_store_access(store)` → a secretary of another store gets OPTICOR:FORBIDDEN. */
 const STORE_SCOPED: Record<string, Call> = {
   add_payment: (f, c) => ({ p_order_id: c.orderB, p_amount: 1, p_method_id: f.ids.cash }),
@@ -54,7 +60,7 @@ const STORE_SCOPED: Record<string, Call> = {
   set_prescription_photo: (_, c) => ({ p_order_id: c.orderB, p_path: `orders/${c.orderB}/x.jpg` }),
 };
 
-/** SECURITY DEFINER, `private.require_role()` → any active profile; anon refused. Shared data only. */
+/** SECURITY DEFINER, `private.require_role()` → super admin and secretaries (not the lab); anon refused. Shared data only. */
 const ANY_ROLE: Record<string, Call> = {
   admin_contacts: () => ({}),
   auth_role: () => ({}),
@@ -69,6 +75,7 @@ const INVOKER: Record<string, Call> = {
   business_date: () => ({ ts: new Date().toISOString() }),
   charge_totals: () => ({ p_from: today, p_to: today, p_location_id: null, p_category_id: null }),
   format_order_number: () => ({ prefix: "TSA", booklet: null, slip_number: 1, digits: 6 }),
+  is_store_staff: () => ({}),
   is_super_admin: () => ({}),
   is_valid_diopter: () => ({ value: 1 }),
   mark_notifications_read: () => ({ p_ids: [] }),
@@ -92,7 +99,7 @@ const SERVER_ONLY: Record<string, Call> = {
   notify_stuck_orders: () => ({}),
 };
 
-const ALL_RPCS = { ...SUPER_ADMIN_ONLY, ...STORE_SCOPED, ...ANY_ROLE, ...INVOKER, ...SERVER_ONLY };
+const ALL_RPCS = { ...SUPER_ADMIN_ONLY, ...LAB, ...STORE_SCOPED, ...ANY_ROLE, ...INVOKER, ...SERVER_ONLY };
 
 /** Secretaries must never read these (CLAUDE.md rule 2): no rows, or no privilege at all. */
 const ADMIN_ONLY_RELATIONS = [
@@ -202,7 +209,7 @@ describe.skipIf(!hasDbEnv)("security matrix", () => {
   });
 
   it("a secretary is refused every super-admin RPC (advisor 0029)", async () => {
-    for (const [name, args] of Object.entries(SUPER_ADMIN_ONLY)) {
+    for (const [name, args] of Object.entries({ ...SUPER_ADMIN_ONLY, ...LAB })) {
       const { error } = await call(f.secretary, name, args(f, ctx));
       expectDbError(error, "FORBIDDEN");
     }

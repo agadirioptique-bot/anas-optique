@@ -67,7 +67,8 @@ describe.skipIf(!hasDbEnv)("settings", () => {
     });
     for (const id of [firstId, (second.data as { order_id: string }).order_id]) {
       for (const step of ["in_workshop", "prepared", "in_store"] as const) {
-        await f.secretary.rpc("change_order_status", { p_order_id: id, p_to_status: step });
+        // « Préparée »: the lab or a super admin only.
+        await (step === "prepared" ? f.admin : f.secretary).rpc("change_order_status", { p_order_id: id, p_to_status: step });
       }
       expect((await f.secretary.rpc("deliver_order", { p_order_id: id })).error).toBeNull();
     }

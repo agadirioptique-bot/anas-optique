@@ -2497,6 +2497,7 @@ export type Database = {
       }
       generate_recurring_charges: { Args: { p_date?: string }; Returns: number }
       import_legacy_batch: { Args: { p: Json }; Returns: Json }
+      is_store_staff: { Args: never; Returns: boolean }
       is_super_admin: { Args: never; Returns: boolean }
       is_valid_diopter: { Args: { value: number }; Returns: boolean }
       kpi_activity: { Args: { p_store_id?: string }; Returns: Json }
@@ -2512,6 +2513,35 @@ export type Database = {
         Args: { p_from: string; p_store_id?: string; p_to: string }
         Returns: Json
       }
+      lab_orders: {
+        Args: never
+        Returns: {
+          client_own_frame: boolean
+          created_at: string
+          display_number: string
+          ep_le: number
+          ep_re: number
+          fitting_height: number
+          frame_name: string
+          id: string
+          le_add: number
+          le_axis: number
+          le_cyl: number
+          le_sph: number
+          lens_details: string
+          lens_type: Json
+          re_add: number
+          re_axis: number
+          re_cyl: number
+          re_sph: number
+          sent_at: string
+          status: Database["public"]["Enums"]["order_status"]
+          status_since: string
+          store_name: string
+          treatments: Json
+        }[]
+      }
+      lab_send_order: { Args: { p_order_id: string }; Returns: undefined }
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: number }
       notify_stuck_orders: { Args: never; Returns: number }
       order_discount_events: {
@@ -2574,7 +2604,7 @@ export type Database = {
     }
     Enums: {
       app_locale: "fr" | "en"
-      app_role: "super_admin" | "secretary"
+      app_role: "super_admin" | "secretary" | "lab"
       audit_action: "insert" | "update" | "delete"
       charge_status: "approved" | "pending"
       custom_field_type: "text" | "number" | "select" | "date"
@@ -2729,7 +2759,7 @@ export const Constants = {
   public: {
     Enums: {
       app_locale: ["fr", "en"],
-      app_role: ["super_admin", "secretary"],
+      app_role: ["super_admin", "secretary", "lab"],
       audit_action: ["insert", "update", "delete"],
       charge_status: ["approved", "pending"],
       custom_field_type: ["text", "number", "select", "date"],

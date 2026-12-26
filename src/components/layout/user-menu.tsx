@@ -21,6 +21,7 @@ import {
 import { signOut } from "@/features/auth/actions";
 import type { AppLocale } from "@/i18n/routing";
 import { initials } from "@/lib/format";
+import { ownLocation } from "@/features/auth/types";
 import { useShell } from "./shell-context";
 import { useSwitchLocale } from "./use-switch-locale";
 
@@ -30,7 +31,7 @@ export function UserMenu() {
   const locale = useLocale();
   const switchLocale = useSwitchLocale();
   const { theme, setTheme } = useTheme();
-  const store = stores.find((s) => s.id === user.storeId);
+  const store = ownLocation(user, stores);
 
   return (
     <DropdownMenu>

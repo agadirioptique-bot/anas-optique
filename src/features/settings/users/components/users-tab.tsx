@@ -17,7 +17,7 @@ import { useRouter } from "@/i18n/navigation";
 import type { ActionResult } from "@/lib/errors";
 import { initials } from "@/lib/format";
 import { formatPhone, formatPhoneTyping } from "@/lib/phone";
-import { ROLES, type AppRole } from "@/lib/permissions";
+import { ROLES, roleNeedsStore, type AppRole } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { resendInvite, setUserWhatsapp, updateUserAccess } from "../actions";
 import type { UserRow, UserStatus } from "../queries";
@@ -61,7 +61,7 @@ function WhatsappField({ user }: { user: UserRow }) {
   };
 
   return (
-    <div className="space-y-1 lg:col-span-5 lg:pl-[3.25rem]">
+    <div className="space-y-1 xl:col-span-5 xl:pl-[3.25rem]">
       <label htmlFor={id} className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <WhatsAppIcon className="size-3.5 text-whatsapp-text" />
         {t("whatsapp")}
@@ -117,7 +117,7 @@ export function UsersTab({ users, stores, currentUserId }: { users: UserRow[]; s
   const update = (user: UserRow, patch: { role?: AppRole; storeId?: string | null; isActive?: boolean }, success: string) => {
     const role = patch.role ?? user.role;
     // Becoming a secretary needs a store: keep hers, else the first store.
-    const storeId = role === "super_admin" ? null : (patch.storeId ?? user.storeId ?? shops[0]?.id ?? null);
+    const storeId = !roleNeedsStore(role) ? null : (patch.storeId ?? user.storeId ?? shops[0]?.id ?? null);
     return run(user, () => updateUserAccess({ userId: user.id, role, storeId, isActive: patch.isActive ?? user.isActive }), success);
   };
 
@@ -137,7 +137,7 @@ export function UsersTab({ users, stores, currentUserId }: { users: UserRow[]; s
             const self = u.id === currentUserId;
             const busy = busyId === u.id;
             return (
-              <li key={u.id} className={cn("grid grid-cols-1 gap-3 p-4 lg:grid-cols-[minmax(0,1.4fr)_12rem_14rem_9rem_auto] lg:items-center", !u.isActive && "bg-muted/40")}>
+              <li key={u.id} className={cn("grid grid-cols-1 gap-3 p-4 xl:grid-cols-[minmax(10rem,1.4fr)_minmax(0,9rem)_minmax(0,12rem)_8rem_auto] xl:items-center", !u.isActive && "bg-muted/40")}>
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar className="size-10">
                     <AvatarFallback className={cn("text-sm font-semibold", u.isActive ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>
@@ -164,15 +164,15 @@ export function UsersTab({ users, stores, currentUserId }: { users: UserRow[]; s
                   </SelectContent>
                 </Select>
                 <Select
-                  value={u.role === "super_admin" ? NO_STORE : (u.storeId ?? NO_STORE)}
+                  value={roleNeedsStore(u.role) ? (u.storeId ?? NO_STORE) : NO_STORE}
                   onValueChange={(v) => update(u, { storeId: v }, t("updated", { name: u.fullName, what: t("locationWord") }))}
-                  disabled={u.role === "super_admin" || busy}
+                  disabled={!roleNeedsStore(u.role) || busy}
                 >
                   <SelectTrigger className="w-full" aria-label={`${t("location")} · ${u.fullName}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {u.role === "super_admin" && <SelectItem value={NO_STORE}>{t("noLocation")}</SelectItem>}
+                    {!roleNeedsStore(u.role) && <SelectItem value={NO_STORE}>{t(u.role === "lab" ? "labLocation" : "noLocation")}</SelectItem>}
                     {shops.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name}
@@ -196,8 +196,8 @@ export function UsersTab({ users, stores, currentUserId }: { users: UserRow[]; s
                     </Button>
                   )}
                 </div>
-                <label className="flex items-center gap-2 text-sm lg:justify-end">
-                  <span className="lg:sr-only">{t("active")}</span>
+                <label className="flex items-center gap-2 text-sm xl:justify-end">
+                  <span className="xl:sr-only">{t("active")}</span>
                   <Switch
                     checked={u.isActive}
                     disabled={self || busy}

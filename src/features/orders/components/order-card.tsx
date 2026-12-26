@@ -9,7 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/use-format";
 import { cn } from "@/lib/utils";
 import type { OrderRow } from "../queries";
-import { nextStatus } from "./order-actions";
+import { allowedNextStatus, useOrderActions } from "./order-actions";
 
 export interface OrderCardProps extends HTMLAttributes<HTMLDivElement> {
   row: OrderRow;
@@ -33,7 +33,7 @@ export const OrderCard = forwardRef<HTMLDivElement, OrderCardProps>(function Ord
   const days = f.daysSince(row.statusSince);
   const active = row.status !== "delivered" && row.status !== "cancelled";
   const late = active && lateAfter !== undefined && days > lateAfter;
-  const next = nextStatus(row.status);
+  const next = allowedNextStatus(row.status, useOrderActions().isSuperAdmin);
 
   return (
     <div

@@ -24,7 +24,8 @@ describe.skipIf(!hasDbEnv)("business rules (RPCs + triggers)", () => {
 
   async function moveTo(client: Db, orderId: string, steps: ("in_workshop" | "prepared" | "in_store")[]) {
     for (const step of steps) {
-      const { error } = await client.rpc("change_order_status", { p_order_id: orderId, p_to_status: step });
+      // « Préparée »: the lab or a super admin only.
+      const { error } = await (step === "prepared" ? f.admin : client).rpc("change_order_status", { p_order_id: orderId, p_to_status: step });
       if (error) throw error;
     }
   }

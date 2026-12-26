@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { StoreSummary } from "@/features/auth/types";
 import type { ErrorCode } from "@/lib/errors";
-import { ROLES, type AppRole } from "@/lib/permissions";
+import { ROLES, roleNeedsStore, type AppRole } from "@/lib/permissions";
 import { inviteUser } from "../actions";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -33,14 +33,15 @@ export function InviteDialog({ stores, onClose, onInvited }: { stores: StoreSumm
 
   const nameOk = fullName.trim().length >= 2;
   const emailOk = EMAIL_RE.test(email.trim());
-  const storeOk = role === "super_admin" || !!storeId;
+  const needsStore = roleNeedsStore(role);
+  const storeOk = !needsStore || !!storeId;
 
   const send = async () => {
     setTouched(true);
     setError(null);
     if (!nameOk || !emailOk || !storeOk) return;
     setPending(true);
-    const result = await inviteUser({ fullName, email, role, storeId: role === "super_admin" ? null : storeId });
+    const result = await inviteUser({ fullName, email, role, storeId: needsStore ? storeId : null });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -106,8 +107,8 @@ export function InviteDialog({ stores, onClose, onInvited }: { stores: StoreSumm
             </div>
             <div className="space-y-2">
               <Label htmlFor="inv-loc">{t("location")}</Label>
-              {role === "super_admin" ? (
-                <Input id="inv-loc" value={t("noLocation")} disabled />
+              {!needsStore ? (
+                <Input id="inv-loc" value={t(role === "lab" ? "labLocation" : "noLocation")} disabled />
               ) : (
                 <Select value={storeId} onValueChange={setStoreId}>
                   <SelectTrigger id="inv-loc" className="w-full" aria-invalid={touched && !storeOk}>

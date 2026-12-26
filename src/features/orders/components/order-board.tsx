@@ -23,7 +23,7 @@ import { ORDER_FLOW, type OrderStatus } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 import type { OrderRow } from "../queries";
 import { OrderCard } from "./order-card";
-import { nextStatus, previousStatus, useOrderActions } from "./order-actions";
+import { allowedNextStatus, previousStatus, useOrderActions } from "./order-actions";
 
 const COLUMN_LIMIT = 40;
 
@@ -116,10 +116,10 @@ export function OrderBoard({ rows, showStore, showCancelled, stuckDays }: { rows
   }, [optimistic, showCancelled]);
 
   const activeRow = activeId ? optimistic.find((r) => r.id === activeId) : undefined;
-  const allowedTargets = (row: OrderRow) => [nextStatus(row.status), actions.isSuperAdmin ? previousStatus(row.status) : null].filter(Boolean) as OrderStatus[];
+  const allowedTargets = (row: OrderRow) => [allowedNextStatus(row.status, actions.isSuperAdmin), actions.isSuperAdmin ? previousStatus(row.status) : null].filter(Boolean) as OrderStatus[];
 
   const move = (row: OrderRow, to: OrderStatus) => {
-    if (to === nextStatus(row.status)) {
+    if (to === allowedNextStatus(row.status, actions.isSuperAdmin)) {
       const instant = !(to === "delivered" && row.balance > 0);
       startTransition(async () => {
         if (instant) moveOptimistic({ id: row.id, to });
@@ -155,7 +155,7 @@ export function OrderBoard({ rows, showStore, showCancelled, stuckDays }: { rows
                 showStore={showStore}
                 canMove={allowedTargets(row).length > 0 && row.status !== "cancelled"}
                 onAdvance={() => {
-                  const next = nextStatus(row.status);
+                  const next = allowedNextStatus(row.status, actions.isSuperAdmin);
                   if (next) move(row, next);
                 }}
               />
